@@ -491,7 +491,7 @@
     </div>
 </div>
             <div class="modal-buttons">
-                <button class="btn btn-danger" id="exitFinishBtn">Сохранить и выйти</button>
+                <button class="btn btn-danger" id="exitFinishBtn">Выйти</button>
                 <button class="btn btn-primary" id="exitContinueBtn">Продолжить</button>
             </div>
         </div>
@@ -499,9 +499,22 @@
 
 
     <!-- ===== МОДАЛКА: ВОССТАНОВЛЕНИЕ ЛИЧНОЙ ТРЕНИРОВКИ ===== -->
+    <div id="personalExitChoiceModal" class="modal-overlay" style="display:none;">
+        <div class="modal-content">
+            <div class="modal-title">ТРЕНИРОВКА</div>
+            <p class="modal-text">Вы хотите сохранить прогресс?</p>
+            <div class="modal-buttons" style="flex-wrap:wrap">
+                <button class="btn btn-danger" id="personalExitDiscard">Выйти</button>
+                <button class="btn btn-secondary" id="personalExitCancel">Отмена</button>
+                <button class="btn btn-primary" id="personalExitSave">Выйти и сохранить</button>
+            </div>
+        </div>
+    </div>
+
     <div id="resumePersonalTrainingModal" class="modal-overlay" style="display:none;">
         <div class="modal-content">
-            <div class="modal-title" id="resumePersonalTrainingTitle">Незавершённая тренировка</div>
+            <div class="modal-title">ТРЕНИРОВКА</div>
+            <p class="modal-text" id="resumePersonalTrainingTitle"></p>
             <p class="modal-text" id="resumePersonalTrainingDetails" style="text-align:center; margin:0.75rem 0 1.25rem;">
                 У вас есть сохранённая тренировка.
             </p>
@@ -3863,6 +3876,7 @@
     <script src="programs-data.js"></script>
     <script src="exercise-preload.js"></script>
     <script src="app.js"></script>
+    <script src="personal-workout-exit.js"></script>
 
 <script>
 // =================== SERVICE WORKER ===================
