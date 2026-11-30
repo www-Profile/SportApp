@@ -62,6 +62,7 @@ const exercisePhotos = (() => {
     "images/exercises/legs/raise-na-noski-standing-2.png",
     "images/exercises/legs/rumynskaya-tyaga-dumbbell-1.png",
     "images/exercises/legs/rumynskaya-tyaga-dumbbell-2.png",
+    "images/exercises/legs/rumynskaya-tyaga-dumbbell-3.png",
     "images/exercises/legs/squats-pause-1.png",
     "images/exercises/legs/squats-pause-2.png",
     "images/exercises/legs/stanovaya-tyaga-dumbbell-1.png",
@@ -377,8 +378,8 @@ const exercisePhotos = (() => {
                 (available.has(path) || /^(?:https?:|blob:|data:image\/)/i.test(path)));
             if (paths.length) {
                 const last = paths[paths.length - 1];
-                if (last === 'images/exercises/legs/stanovaya-tyaga-dumbbell-2.png') {
-                    const third = 'images/exercises/legs/stanovaya-tyaga-dumbbell-3.png';
+                if (/^images\/exercises\/legs\/(rumynskaya|stanovaya)-tyaga-dumbbell-2\.png$/.test(last)) {
+                    const third = last.replace('-2.png', '-3.png');
                     if (available.has(third)) paths.push(third);
                 }
                 return paths;
@@ -459,7 +460,12 @@ const exercisePhotos = (() => {
         async gallery(exercise, timed, completedSets, betweenSets = false) {
             await index();
             const paths = sources(exercise);
-            if (!timed) return paths;
+            if (!timed) {
+                if (paths.length === 3 && /^images\/exercises\/legs\/(rumynskaya|stanovaya)-tyaga-dumbbell-3\.png$/.test(paths[2])) {
+                    return [...paths, paths[1]];
+                }
+                return paths;
+            }
             const sides = sideFrames(exercise);
             if (betweenSets) {
                 return [...paths, ...sides.filter(path => !paths.includes(path))];
