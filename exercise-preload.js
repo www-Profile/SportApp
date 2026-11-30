@@ -35,6 +35,38 @@ const exercisePhotos = (() => {
 
     // Also works on static hosts that serve the Jekyll source without processing it.
     const bundled = [
+    "images/exercises/Back/giperekstenziya-pause-1.png",
+    "images/exercises/Back/giperekstenziya-pause-2.png",
+    "images/exercises/Back/most-pozvonochnik-1.png",
+    "images/exercises/Back/most-pozvonochnik-2.png",
+    "images/exercises/Back/pull-ups-wide-grip-s-pauzoy-1.png",
+    "images/exercises/Back/pull-ups-wide-grip-s-pauzoy-2.png",
+    "images/exercises/Back/supermen-pause-1.png",
+    "images/exercises/Back/supermen-pause-10-sek-1.png",
+    "images/exercises/Back/supermen-pause-10-sek-2.png",
+    "images/exercises/Back/supermen-pause-2.png",
+    "images/exercises/Back/y-t-w-raisey-pause-1.png",
+    "images/exercises/Back/y-t-w-raisey-pause-2.png",
+    "images/exercises/Back/y-t-w-raisey-pause-3.png",
+    "images/exercises/FullBody/koshka-korova-pause-1.png",
+    "images/exercises/FullBody/koshka-korova-pause-2.png",
+    "images/exercises/FullBody/superman-pause-gantel-v-rukah-1.png",
+    "images/exercises/FullBody/superman-pause-gantel-v-rukah-2.png",
+    "images/exercises/legs/raise-na-noski-dumbbell-1.png",
+    "images/exercises/legs/raise-na-noski-dumbbell-2.png",
+    "images/exercises/legs/raise-na-noski-odnoy-nogoy-1.png",
+    "images/exercises/legs/raise-na-noski-odnoy-nogoy-2.png",
+    "images/exercises/legs/raise-na-noski-odnoy-nogoy-dumbbell-1.png",
+    "images/exercises/legs/raise-na-noski-odnoy-nogoy-dumbbell-2.png",
+    "images/exercises/legs/raise-na-noski-standing-1.png",
+    "images/exercises/legs/raise-na-noski-standing-2.png",
+    "images/exercises/legs/rumynskaya-tyaga-dumbbell-1.png",
+    "images/exercises/legs/rumynskaya-tyaga-dumbbell-2.png",
+    "images/exercises/legs/squats-pause-1.png",
+    "images/exercises/legs/squats-pause-2.png",
+    "images/exercises/legs/stanovaya-tyaga-dumbbell-1.png",
+    "images/exercises/legs/stanovaya-tyaga-dumbbell-2.png",
+    "images/exercises/legs/stanovaya-tyaga-dumbbell-3.png",
     "images/exercises/Abs/bends-v-storony-dumbbell-1.png",
     "images/exercises/Abs/bends-v-storony-dumbbell-2.png",
     "images/exercises/Abs/bicycle-lying-1.png",
@@ -343,7 +375,14 @@ const exercisePhotos = (() => {
             if (!Array.isArray(images)) continue;
             const paths = images.filter(path => typeof path === 'string' &&
                 (available.has(path) || /^(?:https?:|blob:|data:image\/)/i.test(path)));
-            if (paths.length) return paths;
+            if (paths.length) {
+                const last = paths[paths.length - 1];
+                if (last === 'images/exercises/legs/stanovaya-tyaga-dumbbell-2.png') {
+                    const third = 'images/exercises/legs/stanovaya-tyaga-dumbbell-3.png';
+                    if (available.has(third)) paths.push(third);
+                }
+                return paths;
+            }
         }
         return [];
     }
@@ -427,6 +466,9 @@ const exercisePhotos = (() => {
             }
             const hold = TIMED_EXERCISE_HOLD_FRAMES.get(exerciseNameKey(exercise?.name));
             if (available.has(hold)) return [hold];
+            if (!sides.length && paths.length && exerciseHoldSeconds(exercise)) {
+                return [paths[paths.length - 1]];
+            }
             const poses = sides.length ? sides : [...new Set(paths)];
             if (!poses.length) return [];
             const set = Math.max(0, Math.trunc(Number(completedSets) || 0));

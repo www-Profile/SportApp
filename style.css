@@ -2073,6 +2073,17 @@ body.theme-dark-mode .btn-submit-arrow {
     border-radius: 14px;
 }
 
+.exercise-hold-cue {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: #222;
+    color: #fff;
+    font-size: 0.8rem;
+}
+
 .exercise-gallery-image {
     display: block;
     width: 100%;

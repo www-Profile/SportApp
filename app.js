@@ -4760,6 +4760,13 @@ function loadExerciseGalleryFrame(src) {
     return promise;
 }
 
+function exerciseHoldSeconds(exercise) {
+    const name = exerciseNameKey(exercise?.name);
+    if (!/с паузой|с задержкой|холд|подъем на носки|подъём на носки/.test(name)) return 0;
+    const duration = name.match(/(\d+)\s*сек/);
+    return duration ? Number(duration[1]) : 2;
+}
+
 async function renderExerciseGallery(exercise, containerId, completedSets = 0,
     timed = isTimeBased(exercise?.reps), betweenSets = false) {
     const container = document.getElementById(containerId);
@@ -4774,7 +4781,9 @@ async function renderExerciseGallery(exercise, containerId, completedSets = 0,
     if (container._galleryRequest !== request) return;
     const key = JSON.stringify([exercise?.name, timed, betweenSets, sources]);
     if (container._galleryKey === key) return;
-    const frames = (await Promise.all(sources.map(loadExerciseGalleryFrame))).filter(Boolean);
+    const holdSeconds = exerciseHoldSeconds(exercise);
+    const sequence = holdSeconds ? sources.filter((src, i) => src !== sources[i - 1]) : sources;
+    const frames = (await Promise.all(sequence.map(loadExerciseGalleryFrame))).filter(Boolean);
     if (container._galleryRequest !== request) return;
     clearInterval(container._galleryTimer);
     container._galleryKey = key;
@@ -4794,10 +4803,21 @@ async function renderExerciseGallery(exercise, containerId, completedSets = 0,
     image.src = frames[frame];
     container.replaceChildren(image);
     if ((!timed || betweenSets) && frames.length > 1) {
-        container._galleryTimer = setInterval(() => {
-            frame = (frame + 1) % frames.length;
+        const allPhasesHeld = /y-t-w|кошка-корова/i.test(exercise?.name);
+        const cue = document.createElement('span');
+        cue.className = 'exercise-hold-cue';
+        if (holdSeconds) container.append(cue);
+        function showFrame() {
+            const hold = holdSeconds && (allPhasesHeld || frame === frames.length - 1);
             image.src = frames[frame];
-        }, 1000);
+            cue.hidden = !hold;
+            if (hold) cue.textContent = `Удерживай · ${holdSeconds} с`;
+            container._galleryTimer = setTimeout(() => {
+                frame = (frame + 1) % frames.length;
+                showFrame();
+            }, hold ? holdSeconds * 1000 : 1000);
+        }
+        showFrame();
     }
 }
 
