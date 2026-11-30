@@ -503,10 +503,10 @@
         <div class="modal-content">
             <div class="modal-title">ТРЕНИРОВКА</div>
             <p class="modal-text">Вы хотите сохранить прогресс?</p>
-            <div class="modal-buttons" style="flex-wrap:wrap">
+            <div class="modal-buttons" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr))">
                 <button class="btn btn-danger" id="personalExitDiscard">Выйти</button>
                 <button class="btn btn-secondary" id="personalExitCancel">Отмена</button>
-                <button class="btn btn-primary" id="personalExitSave">Выйти и сохранить</button>
+                <button class="btn btn-primary" id="personalExitSave" style="grid-column:1 / -1">Выйти и сохранить</button>
             </div>
         </div>
     </div>
