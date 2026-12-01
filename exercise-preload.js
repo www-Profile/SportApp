@@ -4,8 +4,16 @@ const exercisePhotos = (() => {
     const loading = new Map();
     const queues = [new Set(), new Set(), new Set()];
     const photosByName = new Map();
+    const spineStretches = new Map();
+    function spineStretchFor(exercise) {
+        if (exercise?.category !== 'Растяжка позвоночника') return;
+        return spineStretches.get(normalizedCatalogName(exercise.name));
+    }
     function addExercise(exercise) {
         if (!exercise?.name || !exercise.images?.length) return;
+        if (exercise.category === 'Растяжка позвоночника') {
+            spineStretches.set(normalizedCatalogName(exercise.name), exercise);
+        }
         const key = exerciseNameKey(exercise.name);
         if (!photosByName.has(key)) photosByName.set(key, []);
         const entries = photosByName.get(key);
@@ -24,6 +32,10 @@ const exercisePhotos = (() => {
         }
     }
     visit(exercisesData);
+    // Resolve saved workouts that still use the former weighted pose names.
+    for (const pose of ['Поза лука', 'Поза голубя', 'Поза верблюда', 'Стойка на лопатках']) {
+        spineStretches.set(normalizedCatalogName(pose + ' с гантелью'), spineStretches.get(normalizedCatalogName(pose)));
+    }
     for (const program of Object.values(PROGRAM_WORKOUTS)) {
         for (const day of program.weeklyPlan || []) {
             const opening = day?.exercises?.[0];
@@ -35,6 +47,60 @@ const exercisePhotos = (() => {
 
     // Also works on static hosts that serve the Jekyll source without processing it.
     const bundled = [
+    "images/exercises/Spine/bow-1.webp",
+    "images/exercises/Spine/bow-2.webp",
+    "images/exercises/Spine/camel-1.webp",
+    "images/exercises/Spine/camel-2.webp",
+    "images/exercises/Spine/catwarm-1.webp",
+    "images/exercises/Spine/catwarm-2.webp",
+    "images/exercises/Spine/child-1.webp",
+    "images/exercises/Spine/child-2.webp",
+    "images/exercises/Spine/deeplying-1.webp",
+    "images/exercises/Spine/deeplying-2.webp",
+    "images/exercises/Spine/deeplying-3.webp",
+    "images/exercises/Spine/fold-1.webp",
+    "images/exercises/Spine/fold-2.webp",
+    "images/exercises/Spine/fold-3.webp",
+    "images/exercises/Spine/folddb-1.webp",
+    "images/exercises/Spine/folddb-2.webp",
+    "images/exercises/Spine/hang-1.webp",
+    "images/exercises/Spine/hang-2.webp",
+    "images/exercises/Spine/neck-1.webp",
+    "images/exercises/Spine/neck-2.webp",
+    "images/exercises/Spine/neck-3.webp",
+    "images/exercises/Spine/pigeon-1.webp",
+    "images/exercises/Spine/pigeon-2.webp",
+    "images/exercises/Spine/pigeon-3.webp",
+    "images/exercises/Spine/pigeon-4.webp",
+    "images/exercises/Spine/plough-1.webp",
+    "images/exercises/Spine/plough-2.webp",
+    "images/exercises/Spine/seated-1.webp",
+    "images/exercises/Spine/seated-2.webp",
+    "images/exercises/Spine/seateddb-1.webp",
+    "images/exercises/Spine/seateddb-2.webp",
+    "images/exercises/Spine/seattwist-1.webp",
+    "images/exercises/Spine/seattwist-2.webp",
+    "images/exercises/Spine/seattwist-3.webp",
+    "images/exercises/Spine/seattwistdb-1.webp",
+    "images/exercises/Spine/seattwistdb-2.webp",
+    "images/exercises/Spine/seattwistdb-3.webp",
+    "images/exercises/Spine/shoulderstand-1.webp",
+    "images/exercises/Spine/shoulderstand-2.webp",
+    "images/exercises/Spine/side-1.webp",
+    "images/exercises/Spine/side-2.webp",
+    "images/exercises/Spine/side-3.webp",
+    "images/exercises/Spine/sidedb-1.webp",
+    "images/exercises/Spine/sidedb-2.webp",
+    "images/exercises/Spine/sidedb-3.webp",
+    "images/exercises/Spine/sidewide-1.webp",
+    "images/exercises/Spine/sidewide-2.webp",
+    "images/exercises/Spine/sidewide-3.webp",
+    "images/exercises/Spine/supine-1.webp",
+    "images/exercises/Spine/supine-2.webp",
+    "images/exercises/Spine/supine-3.webp",
+    "images/exercises/Spine/supinedb-1.webp",
+    "images/exercises/Spine/supinedb-2.webp",
+    "images/exercises/Spine/supinedb-3.webp",
     "images/exercises/Back/tyaga-ganteley-k-poyasu-v-bende-1.png",
     "images/exercises/Back/tyaga-ganteley-k-poyasu-v-bende-2.png",
     "images/exercises/Chest/press-ganteley-na-bendnoy-skame-1.png",
@@ -428,7 +494,7 @@ const exercisePhotos = (() => {
     let indexPromise;
     const index = () => indexPromise ||= readIndex().then(paths => available = paths);
     function sources(ex) {
-        const candidates = [ex?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
+        const candidates = [ex?.images, spineStretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
         for (const images of candidates) {
             if (!Array.isArray(images)) continue;
             const paths = images.filter(path => typeof path === 'string' &&
@@ -522,6 +588,16 @@ const exercisePhotos = (() => {
                     return [...paths, paths[1]];
                 }
                 return paths;
+            }
+            const stretch = spineStretchFor(exercise);
+            if (stretch && paths.length && paths.every(path => stretch.images.includes(path))) {
+                if (betweenSets) return paths;
+                const holds = (stretch.holdFrameIndices || [stretch.images.length - 1])
+                    .map(i => stretch.images[i]).filter(path => paths.includes(path));
+                if (holds.length) {
+                    const set = Math.max(0, Math.trunc(Number(completedSets) || 0));
+                    return [holds[set % holds.length]];
+                }
             }
             const sides = sideFrames(exercise);
             if (betweenSets) {
