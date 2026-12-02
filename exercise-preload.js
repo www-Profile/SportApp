@@ -5,15 +5,18 @@ const exercisePhotos = (() => {
     const queues = [new Set(), new Set(), new Set()];
     const photosByName = new Map();
     const spineStretches = new Map();
-    function spineStretchFor(exercise) {
-        if (exercise?.category !== 'Растяжка позвоночника') return;
-        return spineStretches.get(normalizedCatalogName(exercise.name));
+    const stretches = new Map();
+    function stretchFor(exercise) {
+        const name = normalizedCatalogName(exercise?.name);
+        if (exercise?.category === 'Растяжка') return stretches.get(name);
+        if (exercise?.category === 'Растяжка позвоночника') return spineStretches.get(name);
     }
     function addExercise(exercise) {
         if (!exercise?.name || !exercise.images?.length) return;
         if (exercise.category === 'Растяжка позвоночника') {
             spineStretches.set(normalizedCatalogName(exercise.name), exercise);
         }
+        if (exercise.category === 'Растяжка') stretches.set(normalizedCatalogName(exercise.name), exercise);
         const key = exerciseNameKey(exercise.name);
         if (!photosByName.has(key)) photosByName.set(key, []);
         const entries = photosByName.get(key);
@@ -36,6 +39,9 @@ const exercisePhotos = (() => {
     for (const pose of ['Поза лука', 'Поза голубя', 'Поза верблюда', 'Стойка на лопатках']) {
         spineStretches.set(normalizedCatalogName(pose + ' с гантелью'), spineStretches.get(normalizedCatalogName(pose)));
     }
+    for (const pose of ['Поза голубя', 'Поза верблюда', 'Складка с захватом стоп']) {
+        stretches.set(normalizedCatalogName(pose + ' с гантелью'), stretches.get(normalizedCatalogName(pose)));
+    }
     for (const program of Object.values(PROGRAM_WORKOUTS)) {
         for (const day of program.weeklyPlan || []) {
             const opening = day?.exercises?.[0];
@@ -47,6 +53,44 @@ const exercisePhotos = (() => {
 
     // Also works on static hosts that serve the Jekyll source without processing it.
     const bundled = [
+    "images/exercises/Stretching/butterfly-1.webp",
+    "images/exercises/Stretching/butterfly-2.webp",
+    "images/exercises/Stretching/butterflydb-1.webp",
+    "images/exercises/Stretching/butterflydb-2.webp",
+    "images/exercises/Stretching/chest-1.webp",
+    "images/exercises/Stretching/chest-2.webp",
+    "images/exercises/Stretching/chestdb-1.webp",
+    "images/exercises/Stretching/chestdb-2.webp",
+    "images/exercises/Stretching/frontsplit-1.webp",
+    "images/exercises/Stretching/frontsplit-2.webp",
+    "images/exercises/Stretching/half_split-1.webp",
+    "images/exercises/Stretching/half_split-2.webp",
+    "images/exercises/Stretching/ham-1.webp",
+    "images/exercises/Stretching/ham-2.webp",
+    "images/exercises/Stretching/hamdb-1.webp",
+    "images/exercises/Stretching/hamdb-2.webp",
+    "images/exercises/Stretching/hangside-1.webp",
+    "images/exercises/Stretching/hangside-2.webp",
+    "images/exercises/Stretching/middlesplit-1.webp",
+    "images/exercises/Stretching/middlesplit-2.webp",
+    "images/exercises/Stretching/neck-1.webp",
+    "images/exercises/Stretching/neck-2.webp",
+    "images/exercises/Stretching/neckassist-1.webp",
+    "images/exercises/Stretching/neckassist-2.webp",
+    "images/exercises/Stretching/neckresist-1.webp",
+    "images/exercises/Stretching/neckresist-2.webp",
+    "images/exercises/Stretching/seatedgrip-1.webp",
+    "images/exercises/Stretching/seatedgrip-2.webp",
+    "images/exercises/Stretching/shoulderlock-1.webp",
+    "images/exercises/Stretching/shoulderlock-2.webp",
+    "images/exercises/Stretching/sidegrip-1.webp",
+    "images/exercises/Stretching/sidegrip-2.webp",
+    "images/exercises/Stretching/standgrip-1.webp",
+    "images/exercises/Stretching/standgrip-2.webp",
+    "images/exercises/Stretching/triceps-1.webp",
+    "images/exercises/Stretching/triceps-2.webp",
+    "images/exercises/Stretching/tricepsdb-1.webp",
+    "images/exercises/Stretching/tricepsdb-2.webp",
     "images/exercises/Spine/bow-1.webp",
     "images/exercises/Spine/bow-2.webp",
     "images/exercises/Spine/camel-1.webp",
@@ -494,7 +538,7 @@ const exercisePhotos = (() => {
     let indexPromise;
     const index = () => indexPromise ||= readIndex().then(paths => available = paths);
     function sources(ex) {
-        const candidates = [ex?.images, spineStretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
+        const candidates = [ex?.images, stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
         for (const images of candidates) {
             if (!Array.isArray(images)) continue;
             const paths = images.filter(path => typeof path === 'string' &&
@@ -589,7 +633,7 @@ const exercisePhotos = (() => {
                 }
                 return paths;
             }
-            const stretch = spineStretchFor(exercise);
+            const stretch = stretchFor(exercise);
             if (stretch && paths.length && paths.every(path => stretch.images.includes(path))) {
                 if (betweenSets) return paths;
                 const holds = (stretch.holdFrameIndices || [stretch.images.length - 1])
