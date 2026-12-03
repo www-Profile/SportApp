@@ -2049,6 +2049,21 @@ function loadExercisesData() {
     if (saved) {
         try {
             const parsed = JSON.parse(saved);
+            const morning = parsed['Фитнес']?.['Зарядка'];
+            if (morning && typeof morning === 'object') {
+                for (const level of Object.values(morning)) {
+                    const exercises = Array.isArray(level) ? level : level?._exercises;
+                    if (!Array.isArray(exercises)) continue;
+                    for (const exercise of exercises) {
+                        const updated = MORNING_EXERCISES.find(item => item.name === exercise?.name);
+                        if (updated && exercise.images?.[0]?.startsWith('images/exercises/FullBody/')) {
+                            exercise.images = updated.images;
+                            exercise.description = updated.description;
+                        }
+                    }
+                }
+                parsed['Фитнес']['Зарядка'] = { ...exercisesData['Фитнес']['Зарядка'], ...morning };
+            }
             for (const category in parsed) {
                 if (exercisesData[category]) {
                     for (const level in parsed[category]) {
@@ -3790,17 +3805,6 @@ document.querySelectorAll('.item-card').forEach(card => {
 
 // ===================СТРАНИЦА ВЫБОРА УРОВНЯ ===================
 function loadLevelSelect(category, params = {}) {
-    // ★ Зарядка — без уровней, сразу к тренировке
-    if (category === 'Зарядка') {
-        window.navigateTo('workout-detail', {
-            category: 'Зарядка',
-            level: '1 LVL',
-            parentCategory: 'Фитнес'
-        });
-        return;
-    }
-
-    // ... остальной код функции без изменений
     let parentCategory = null;
     for (const parent in exercisesData) {
         if (exercisesData[parent] && exercisesData[parent][category]) {

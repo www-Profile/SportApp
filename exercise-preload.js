@@ -53,6 +53,7 @@ const exercisePhotos = (() => {
 
     // Also works on static hosts that serve the Jekyll source without processing it.
     const bundled = [
+        ...MORNING_EXERCISES.flatMap(exercise => exercise.images),
     "images/exercises/Stretching/butterfly-1.webp",
     "images/exercises/Stretching/butterfly-2.webp",
     "images/exercises/Stretching/butterflydb-1.webp",
