@@ -16931,6 +16931,8 @@ function normalizeExerciseLookupName(value) {
 
 function getSessionExerciseDescription(exercise) {
     if (!exercise) return '';
+    const cardio = exercisePhotos.legacyCardioExercise(exercise);
+    if (cardio) return cardio.description;
 
     // В личных и готовых тренировках описание может уже быть в объекте.
     const directDescription = [

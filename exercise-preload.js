@@ -4,6 +4,7 @@ const exercisePhotos = (() => {
     const loading = new Map();
     const queues = [new Set(), new Set(), new Set()];
     const photosByName = new Map();
+    const cardioByName = new Map();
     const spineStretches = new Map();
     const stretches = new Map();
     function stretchFor(exercise) {
@@ -13,6 +14,7 @@ const exercisePhotos = (() => {
     }
     function addExercise(exercise) {
         if (!exercise?.name || !exercise.images?.length) return;
+        if (exercise.category === 'Кардио') cardioByName.set(normalizedCatalogName(exercise.name), exercise);
         if (exercise.category === 'Растяжка позвоночника') {
             spineStretches.set(normalizedCatalogName(exercise.name), exercise);
         }
@@ -53,6 +55,7 @@ const exercisePhotos = (() => {
 
     // Also works on static hosts that serve the Jekyll source without processing it.
     const bundled = [
+        ...Array.from(cardioByName.values()).flatMap(exercise => exercise.images),
         ...MORNING_EXERCISES.flatMap(exercise => exercise.images),
     "images/exercises/Stretching/butterfly-1.webp",
     "images/exercises/Stretching/butterfly-2.webp",
@@ -538,8 +541,12 @@ const exercisePhotos = (() => {
     }
     let indexPromise;
     const index = () => indexPromise ||= readIndex().then(paths => available = paths);
+    function legacyCardioExercise(ex) {
+        return ex?.category === 'Кардио' && ex.images?.some(path => typeof path === 'string' && /^images\/exercises\/Cardio\/.*\.png$/.test(path))
+            ? cardioByName.get(normalizedCatalogName(ex.name)) : null;
+    }
     function sources(ex) {
-        const candidates = [ex?.images, stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
+        const candidates = [legacyCardioExercise(ex)?.images, ex?.images, stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
         for (const images of candidates) {
             if (!Array.isArray(images)) continue;
             const paths = images.filter(path => typeof path === 'string' &&
@@ -625,6 +632,7 @@ const exercisePhotos = (() => {
     }
     let backgroundStarted = false;
     return {
+        legacyCardioExercise,
         async gallery(exercise, timed, completedSets, betweenSets = false) {
             await index();
             const paths = sources(exercise);
