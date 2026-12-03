@@ -1,3 +1,24 @@
+const MORNING_EXERCISES = [
+    { name: 'Наклоны головы', reps: 10, images: ['images/exercises/Morning/neck-1.png', 'images/exercises/Morning/neck-2.png', 'images/exercises/Morning/neck-3.png'],
+      description: 'Удерживай плечи на одном уровне. Плавно наклони голову ухом к плечу, вернись в центр и повтори в другую сторону.' },
+    { name: 'Вращение плечами', reps: 12, images: ['images/exercises/Morning/shoulders-1.png', 'images/exercises/Morning/shoulders-2.png', 'images/exercises/Morning/shoulders-3.png'],
+      description: 'Свободно опусти руки. Проведи плечи вперёд, вверх, назад и вниз. После половины кругов смени направление.' },
+    { name: 'Круговые движения руками', reps: 12, images: ['images/exercises/Morning/arms-1.png', 'images/exercises/Morning/arms-2.png', 'images/exercises/Morning/arms-3.png'],
+      description: 'Из положения стоя проведи руки вперёд, подними над головой и опусти через стороны. После половины кругов смени направление.' },
+    { name: 'Наклоны туловища в стороны', reps: 12, images: ['images/exercises/Morning/side-1.png', 'images/exercises/Morning/side-2.png', 'images/exercises/Morning/side-3.png'],
+      description: 'Скользи правой рукой вниз по бедру, наклоняя корпус вбок. Выпрямись и повтори влево, удерживая таз на месте.' },
+    { name: 'Круговые движения тазом', reps: 10, images: ['images/exercises/Morning/hips-1.png', 'images/exercises/Morning/hips-2.png', 'images/exercises/Morning/hips-3.png'],
+      description: 'Поставь руки на пояс, колени слегка согни. Проведи таз в сторону, вперёд, в другую сторону и назад. Смени направление после половины кругов.' },
+    { name: 'Махи ногами', reps: 12, images: ['images/exercises/Morning/swings-1.png', 'images/exercises/Morning/swings-2.png', 'images/exercises/Morning/swings-3.png'],
+      description: 'Стой прямо. Плавно вынеси одну ногу вперёд и верни стопу на пол. Повтори другой ногой, сохраняя равновесие.' },
+    { name: 'Подъёмы на носки', reps: 12, images: ['images/exercises/Morning/calf-1.png', 'images/exercises/Morning/calf-2.png'],
+      description: 'Поставь стопы параллельно. Подними обе пятки, сохраняя вес на передней части стоп, затем плавно опусти пятки на пол.' },
+    { name: 'Марш на месте', reps: 20, images: ['images/exercises/Morning/march-1.png', 'images/exercises/Morning/march-2.png'],
+      description: 'Шагай на месте, поочерёдно поднимая согнутые колени. Вместе с правым коленом выноси вперёд левую руку. Каждый шаг считай за одно повторение.' },
+    { name: 'Приседания без веса', reps: 10, images: ['images/exercises/Morning/squat-1.png', 'images/exercises/Morning/squat-2.png'],
+      description: 'Поставь стопы на ширине плеч. Отведи таз назад и присядь, направляя колени по линии стоп. Выпрямись, сохраняя опору на всю стопу.' }
+].map(exercise => ({ ...exercise, category: 'Зарядка', sets: 3, weight: 0, icon: 'charging', equipment: 'none' }));
+
 // =================== КАТАЛОГ УПРАЖНЕНИЙ ===================
 // Изображения и описание техники указаны непосредственно в каждом объекте.
 const EXERCISES_CATALOG = [
@@ -141,13 +162,10 @@ const EXERCISES_CATALOG = [
     { name: 'Растяжка спины на фитболе', images: ['images/exercises/FullBody/stretch-spiny-na-fitbole-1.png', 'images/exercises/FullBody/stretch-spiny-na-fitbole-2.png'], description: 'Займи устойчивое исходное положение и выполняй движение плавно, контролируя амплитуду и положение корпуса. Не используй рывки, дыши равномерно и прекращай упражнение при боли.', category: 'Растяжка позвоночника', sets: 3, reps: '25 сек', icon: 'stretching', equipment: 'mat' },
 
     // ===== ЗАРЯДКА =====
-    { name: 'Наклоны головы', images: ['images/exercises/FullBody/bends-golovy-1.png', 'images/exercises/FullBody/bends-golovy-2.png'], description: 'Встань прямо, слегка согни колени и наклоняйся от тазобедренных суставов, сохраняя спину ровной. Плавно вернись в исходное положение.', category: 'Зарядка', sets: 3, reps: 10, icon: 'charging', equipment: 'none' },
+    ...MORNING_EXERCISES.filter(exercise => exercise.name !== 'Приседания без веса'),
     { name: 'Наклоны головы с сопротивлением', images: ['images/exercises/FullBody/bends-golovy-s-soprotivleniem-1.png', 'images/exercises/FullBody/bends-golovy-s-soprotivleniem-2.png'], description: 'Встань прямо, слегка согни колени и наклоняйся от тазобедренных суставов, сохраняя спину ровной. Плавно вернись в исходное положение.', category: 'Зарядка', sets: 3, reps: 12, icon: 'charging', equipment: 'none' },
-    { name: 'Вращение плечами', images: ['images/exercises/FullBody/vrashchenie-plechami-1.png', 'images/exercises/FullBody/vrashchenie-plechami-2.png'], description: 'Займи устойчивое исходное положение и выполняй движение плавно, контролируя амплитуду и положение корпуса. Не используй рывки, дыши равномерно и прекращай упражнение при боли.', category: 'Зарядка', sets: 3, reps: 10, icon: 'charging', equipment: 'none' },
     { name: 'Наклоны туловища', images: ['images/exercises/FullBody/bends-tulovishcha-1.png', 'images/exercises/FullBody/bends-tulovishcha-2.png'], description: 'Встань прямо, слегка согни колени и наклоняйся от тазобедренных суставов, сохраняя спину ровной. Плавно вернись в исходное положение.', category: 'Зарядка', sets: 3, reps: 12, icon: 'charging', equipment: 'none' },
     { name: 'Приседания', images: ['images/exercises/FullBody/squats-1.png', 'images/exercises/FullBody/squats-2.png'], description: 'Поставь стопы примерно на ширине плеч. Отведи таз назад и согни колени, затем оттолкнись всей стопой и выпрямись. Не своди колени внутрь.', category: 'Зарядка', sets: 3, reps: 15, icon: 'charging', equipment: 'none' },
-    { name: 'Махи ногами', images: ['images/exercises/FullBody/raises-nogami-1.png', 'images/exercises/FullBody/raises-nogami-2.png'], description: 'Сохраняя корпус неподвижным, плавно подними ногу или руку в указанном направлении. Не раскачивайся и медленно вернись.', category: 'Зарядка', sets: 3, reps: 12, icon: 'charging', equipment: 'none' },
-    { name: 'Круговые движения тазом', images: ['images/exercises/FullBody/krugovye-dvizheniya-tazom-1.png', 'images/exercises/FullBody/krugovye-dvizheniya-tazom-2.png'], description: 'Займи устойчивое исходное положение и выполняй движение плавно, контролируя амплитуду и положение корпуса. Не используй рывки, дыши равномерно и прекращай упражнение при боли.', category: 'Зарядка', sets: 3, reps: 10, icon: 'charging', equipment: 'none' },
     { name: 'Потягивание вверх', images: ['images/exercises/FullBody/potyagivanie-vverh-1.png', 'images/exercises/FullBody/potyagivanie-vverh-2.png'], description: 'Займи устойчивое исходное положение и выполняй движение плавно, контролируя амплитуду и положение корпуса. Не используй рывки, дыши равномерно и прекращай упражнение при боли.', category: 'Зарядка', sets: 3, reps: 10, icon: 'charging', equipment: 'none' },
     { name: 'Планка', images: ['images/exercises/FullBody/plank-1.png', 'images/exercises/FullBody/plank-2.png'], description: 'Упрись предплечьями или ладонями в пол, вытянув ноги назад. Напряги пресс и ягодицы, держи голову, спину и таз на одной линии.', category: 'Зарядка', sets: 3, reps: '20 сек', icon: 'charging', equipment: 'none' },
     { name: 'Планка с подъемом рук', images: ['images/exercises/FullBody/plank-s-raiseom-ruk-1.png', 'images/exercises/FullBody/plank-s-raiseom-ruk-2.png'], description: 'Упрись предплечьями или ладонями в пол, вытянув ноги назад. Напряги пресс и ягодицы, держи голову, спину и таз на одной линии.', category: 'Зарядка', sets: 3, reps: '30 сек', icon: 'charging', equipment: 'none' },
@@ -1495,16 +1513,11 @@ const exercisesData = {
         }
     },
     'Фитнес': {
-'Зарядка': {
-    '1 LVL': [
-        { name: 'Наклоны головы', images: ['images/exercises/FullBody/bends-golovy-1.png', 'images/exercises/FullBody/bends-golovy-2.png'], description: 'Встань прямо, слегка согни колени и наклоняйся от тазобедренных суставов, сохраняя спину ровной. Плавно вернись в исходное положение.', category: 'Зарядка', reps: '10', sets: '3', weight: 0, icon: 'charging' },
-        { name: 'Вращение плечами', images: ['images/exercises/FullBody/vrashchenie-plechami-1.png', 'images/exercises/FullBody/vrashchenie-plechami-2.png'], description: 'Займи устойчивое исходное положение и выполняй движение плавно, контролируя амплитуду и положение корпуса. Не используй рывки, дыши равномерно и прекращай упражнение при боли.', category: 'Зарядка', reps: '12', sets: '3', weight: 0, icon: 'charging' },
-        { name: 'Круговые движения руками', images: ['images/exercises/FullBody/krugovye-dvizheniya-rukami-1.png', 'images/exercises/FullBody/krugovye-dvizheniya-rukami-2.png'], description: 'Займи устойчивое исходное положение и выполняй движение плавно, контролируя амплитуду и положение корпуса. Не используй рывки, дыши равномерно и прекращай упражнение при боли.', category: 'Зарядка', reps: '12', sets: '3', weight: 0, icon: 'charging' },
-        { name: 'Наклоны туловища в стороны', images: ['images/exercises/FullBody/bends-tulovishcha-v-storony-1.png', 'images/exercises/FullBody/bends-tulovishcha-v-storony-2.png'], description: 'Встань прямо, слегка согни колени и наклоняйся от тазобедренных суставов, сохраняя спину ровной. Плавно вернись в исходное положение.', category: 'Зарядка', reps: '12', sets: '3', weight: 0, icon: 'charging' },
-        { name: 'Круговые движения тазом', images: ['images/exercises/FullBody/krugovye-dvizheniya-tazom-1.png', 'images/exercises/FullBody/krugovye-dvizheniya-tazom-2.png'], description: 'Займи устойчивое исходное положение и выполняй движение плавно, контролируя амплитуду и положение корпуса. Не используй рывки, дыши равномерно и прекращай упражнение при боли.', category: 'Зарядка', reps: '10', sets: '3', weight: 0, icon: 'charging' },
-        { name: 'Махи ногами', images: ['images/exercises/FullBody/raises-nogami-1.png', 'images/exercises/FullBody/raises-nogami-2.png'], description: 'Сохраняя корпус неподвижным, плавно подними ногу или руку в указанном направлении. Не раскачивайся и медленно вернись.', category: 'Зарядка', reps: '12', sets: '3', weight: 0, icon: 'charging' }
-    ]
-},
+        'Зарядка': {
+            '1 LVL': MORNING_EXERCISES.slice(0, 6).map(exercise => ({ ...exercise })),
+            '2 LVL': MORNING_EXERCISES.slice(0, 8).map(exercise => ({ ...exercise })),
+            '3 LVL': MORNING_EXERCISES.map(exercise => ({ ...exercise }))
+        },
 
         'Кардио': {
             '1 LVL': {
