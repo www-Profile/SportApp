@@ -5,6 +5,7 @@ const exercisePhotos = (() => {
     const queues = [new Set(), new Set(), new Set()];
     const photosByName = new Map();
     const cardioByName = new Map();
+    const pilatesByName = new Map();
     const spineStretches = new Map();
     const stretches = new Map();
     function stretchFor(exercise) {
@@ -14,6 +15,9 @@ const exercisePhotos = (() => {
     }
     function addExercise(exercise) {
         if (!exercise?.name || !exercise.images?.length) return;
+        if (exercise.category === 'Пилатес' && exercise.images[0].endsWith('-phases.webp')) {
+            pilatesByName.set(normalizedCatalogName(exercise.name), exercise.images);
+        }
         if (exercise.category === 'Кардио') cardioByName.set(normalizedCatalogName(exercise.name), exercise);
         if (exercise.category === 'Растяжка позвоночника') {
             spineStretches.set(normalizedCatalogName(exercise.name), exercise);
@@ -57,6 +61,7 @@ const exercisePhotos = (() => {
     const bundled = [
         ...Array.from(cardioByName.values()).flatMap(exercise => exercise.images.filter(path =>
             path.startsWith('images/exercises/Cardio/') && path.endsWith('.webp'))),
+        ...Array.from(pilatesByName.values()).flat(),
         ...MORNING_EXERCISES.flatMap(exercise => exercise.images),
     "images/exercises/Stretching/butterfly-1.webp",
     "images/exercises/Stretching/butterfly-2.webp",
@@ -547,7 +552,8 @@ const exercisePhotos = (() => {
             ? cardioByName.get(normalizedCatalogName(ex.name)) : null;
     }
     function sources(ex) {
-        const candidates = [legacyCardioExercise(ex)?.images, ex?.images, stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
+        const pilates = ex?.category === 'Пилатес' && pilatesByName.get(normalizedCatalogName(ex.name));
+        const candidates = [pilates, legacyCardioExercise(ex)?.images, ex?.images, stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
         for (const images of candidates) {
             if (!Array.isArray(images)) continue;
             const paths = images.filter(path => typeof path === 'string' &&
@@ -637,6 +643,7 @@ const exercisePhotos = (() => {
         async gallery(exercise, timed, completedSets, betweenSets = false) {
             await index();
             const paths = sources(exercise);
+            if (exercise?.category === 'Пилатес' && paths[0]?.endsWith('-phases.webp')) return paths;
             if (!timed) {
                 if (paths.length === 3 && /^images\/exercises\/legs\/(rumynskaya|stanovaya)-tyaga-dumbbell-3\.png$/.test(paths[2])) {
                     return [...paths, paths[1]];
