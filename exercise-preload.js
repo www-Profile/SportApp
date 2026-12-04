@@ -15,7 +15,7 @@ const exercisePhotos = (() => {
     }
     function addExercise(exercise) {
         if (!exercise?.name || !exercise.images?.length) return;
-        if (exercise.category === 'Пилатес' && exercise.images[0].endsWith('-phases.webp')) {
+        if (exercise.category === 'Пилатес' && exercise.images[0].endsWith('-frame-1.webp')) {
             pilatesByName.set(normalizedCatalogName(exercise.name), exercise.images);
         }
         if (exercise.category === 'Кардио') cardioByName.set(normalizedCatalogName(exercise.name), exercise);
@@ -643,7 +643,9 @@ const exercisePhotos = (() => {
         async gallery(exercise, timed, completedSets, betweenSets = false) {
             await index();
             const paths = sources(exercise);
-            if (exercise?.category === 'Пилатес' && paths[0]?.endsWith('-phases.webp')) return paths;
+            if (exercise?.category === 'Пилатес' && paths[0]?.includes('-frame-')) {
+                return timed && !betweenSets ? paths.slice(-1) : paths;
+            }
             if (!timed) {
                 if (paths.length === 3 && /^images\/exercises\/legs\/(rumynskaya|stanovaya)-tyaga-dumbbell-3\.png$/.test(paths[2])) {
                     return [...paths, paths[1]];
