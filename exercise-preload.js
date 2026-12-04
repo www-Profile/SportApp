@@ -15,7 +15,7 @@ const exercisePhotos = (() => {
     }
     function addExercise(exercise) {
         if (!exercise?.name || !exercise.images?.length) return;
-        if (exercise.category === 'Пилатес' && exercise.images[0].endsWith('-frame-1.webp')) {
+        if (exercise.category === 'Пилатес' && exercise.images[0].endsWith('-pilates-v3-1.webp')) {
             pilatesByName.set(normalizedCatalogName(exercise.name), exercise.images);
         }
         if (exercise.category === 'Кардио') cardioByName.set(normalizedCatalogName(exercise.name), exercise);
@@ -552,7 +552,7 @@ const exercisePhotos = (() => {
             ? cardioByName.get(normalizedCatalogName(ex.name)) : null;
     }
     function sources(ex) {
-        const pilates = ex?.category === 'Пилатес' && pilatesByName.get(normalizedCatalogName(ex.name));
+        const pilates = ['Пилатес', 'Pilates'].includes(ex?.category) && pilatesByName.get(normalizedCatalogName(ex.name));
         const candidates = [pilates, legacyCardioExercise(ex)?.images, ex?.images, stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
         for (const images of candidates) {
             if (!Array.isArray(images)) continue;
@@ -643,8 +643,10 @@ const exercisePhotos = (() => {
         async gallery(exercise, timed, completedSets, betweenSets = false) {
             await index();
             const paths = sources(exercise);
-            if (exercise?.category === 'Пилатес' && paths[0]?.includes('-frame-')) {
-                return timed && !betweenSets ? paths.slice(-1) : paths;
+            if (paths[0]?.includes('-pilates-v3-')) {
+                if (!timed || betweenSets) return paths;
+                if (paths.length === 3) return [paths[Number(completedSets) % 2 ? 2 : 0]];
+                return paths.slice(-1);
             }
             if (!timed) {
                 if (paths.length === 3 && /^images\/exercises\/legs\/(rumynskaya|stanovaya)-tyaga-dumbbell-3\.png$/.test(paths[2])) {
