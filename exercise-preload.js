@@ -4,6 +4,7 @@ const exercisePhotos = (() => {
     const loading = new Map();
     const queues = [new Set(), new Set(), new Set()];
     const photosByName = new Map();
+    const crossfitByName = new Map();
     const cardioByName = new Map();
     const pilatesByName = new Map();
     const spineStretches = new Map();
@@ -18,6 +19,7 @@ const exercisePhotos = (() => {
         if (exercise.category === 'Пилатес' && exercise.images[0].endsWith('-pilates-v3-1.webp')) {
             pilatesByName.set(normalizedCatalogName(exercise.name), exercise.images);
         }
+        if (exercise.category === 'Кроссфит') crossfitByName.set(normalizedCatalogName(exercise.name), exercise.images);
         if (exercise.category === 'Кардио') cardioByName.set(normalizedCatalogName(exercise.name), exercise);
         if (exercise.category === 'Растяжка позвоночника') {
             spineStretches.set(normalizedCatalogName(exercise.name), exercise);
@@ -62,6 +64,7 @@ const exercisePhotos = (() => {
         ...Array.from(cardioByName.values()).flatMap(exercise => exercise.images.filter(path =>
             path.startsWith('images/exercises/Cardio/') && path.endsWith('.webp'))),
         ...Array.from(pilatesByName.values()).flat(),
+        ...Array.from(crossfitByName.values()).flat(),
         ...MORNING_EXERCISES.flatMap(exercise => exercise.images),
     "images/exercises/Stretching/butterfly-1.webp",
     "images/exercises/Stretching/butterfly-2.webp",
@@ -553,7 +556,9 @@ const exercisePhotos = (() => {
     }
     function sources(ex) {
         const pilates = ['Пилатес', 'Pilates'].includes(ex?.category) && pilatesByName.get(normalizedCatalogName(ex.name));
-        const candidates = [pilates, legacyCardioExercise(ex)?.images, ex?.images, stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
+        const crossfit = ex?.category === 'Кроссфит' && !ex.images?.some(path => /^(?:https?:|blob:|data:image\/)/i.test(path))
+            && crossfitByName.get(normalizedCatalogName(ex.name));
+        const candidates = [crossfit, pilates, legacyCardioExercise(ex)?.images, ex?.images, stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
         for (const images of candidates) {
             if (!Array.isArray(images)) continue;
             const paths = images.filter(path => typeof path === 'string' &&
@@ -643,6 +648,10 @@ const exercisePhotos = (() => {
         async gallery(exercise, timed, completedSets, betweenSets = false) {
             await index();
             const paths = sources(exercise);
+            if (exercise?.category === 'Кроссфит' && timed && !betweenSets && paths.length === 3 &&
+                (paths[0].endsWith('/plank-arm-reach-1.webp') || paths[0].endsWith('/plank-s-raiseom-nogi-pilates-v3-1.webp'))) {
+                return [paths[1 + (Number(completedSets) || 0) % 2]];
+            }
             if (paths[0]?.includes('-pilates-v3-')) {
                 if (!timed || betweenSets) return paths;
                 if (paths.length === 3) return [paths[Number(completedSets) % 2 ? 2 : 0]];
