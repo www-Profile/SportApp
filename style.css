@@ -8301,3 +8301,32 @@ body.theme-dark-mode #premiumSlideshow {
 .pwa-install-steps li + li {
     margin-top: 0.5rem;
 }
+#profileSetup {
+    width: min(94vw, 420px);
+    max-height: 88vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    margin: auto;
+    border: 0;
+    border-radius: 16px;
+    padding: 1.25rem;
+    color: var(--dark);
+    background: var(--white);
+}
+#profileSetup::backdrop { background: rgba(0,0,0,.5); }
+#profileSetup .step-dots { width: calc(100% - 2.5rem); margin: .5rem 0 1.5rem; }
+#profileSetup .setup-close {
+    position: absolute; top: .25rem; right: .25rem;
+    width: 2.5rem; height: 2.5rem; border: 0; background: transparent;
+    color: inherit; font-size: 1.5rem; cursor: pointer;
+}
+#profileSetup .setup-actions { display: flex; gap: .5rem; margin-top: 1rem; }
+#profileSetup .setup-actions button { flex: 1; }
+#profileSetup .modal-text { margin-bottom: .75rem; }
+#setupError { font-size: .85rem; }
+
+.verification-card { display: grid; gap: .75rem; }
+.verification-card strong { overflow-wrap: anywhere; }
+.auth-back { background: transparent; border: 0; color: var(--accent); padding: .65rem; cursor: pointer; font: inherit; }
+.auth-feedback, #verifyStatus { color: var(--dark); font-size: .9rem; }
+.auth-feedback:empty, #verifyStatus:empty { display: none; }
