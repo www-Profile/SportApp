@@ -2,7 +2,7 @@
 // sw.js — Service Worker для SportApp
 // ============================================================
 
-const CACHE_VERSION = 'sportapp-v26';   // ← поменял версию, чтобы старый кэш сбросился
+const CACHE_VERSION = 'sportapp-v27';   // ← поменял версию, чтобы старый кэш сбросился
 const CACHE_STATIC = `${CACHE_VERSION}-static`;
 
 const PRECACHE_URLS = [
@@ -10,6 +10,8 @@ const PRECACHE_URLS = [
     './index.html',
     './style.css',
     './app.js',
+    './auth-flow.js',
+    './first-run.js',
     './personal-workout-exit.js',
     './exercise-preload.js',
     './firebase-config.js',
@@ -68,7 +70,7 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(request.url);
 
     // ★ Не трогаем range-запросы (видео, аудио, lazy-картинки)
-    if (request.headers.has('range')) return;
+    if (request.headers.has('range') || url.searchParams.has('oobCode')) return;
 
     // ★ Только GET
     if (request.method !== 'GET') return;

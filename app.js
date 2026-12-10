@@ -2834,7 +2834,7 @@ function getFirebaseUser() {
     return new Promise((resolve) => {
         const unsubscribe = firebase.auth().onAuthStateChanged(user => {
             unsubscribe();
-            resolve(user);
+            resolve(user?.emailVerified ? user : null);
         });
     });
 }
@@ -3336,6 +3336,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // ===================НАВИГАЦИЯ ===================
 window.navigateTo = function(page, params) {
+    if (!FirstRun.ready || !firebase.auth().currentUser?.emailVerified) return;
     const activeTrainingPage = document.getElementById('page-training-session');
     if (page !== 'training-session' && activeTrainingPage && activeTrainingPage.classList.contains('page-active') && !currentSessionId && sessionExercises.length) {
         savePersonalTrainingSession();
@@ -4513,6 +4514,7 @@ function clearStoredPersonalTraining() {
 }
 
 function showResumePersonalTrainingPrompt() {
+    if (FirstRun.blocked) return;
     const saved = getStoredPersonalTraining();
     if (!saved) return;
 
@@ -6552,6 +6554,11 @@ function createNewWorkout() {
 };
 
 // ===================СТАТИСТИКА ===================
+function countsAsWorkout(workout) {
+    const icon = getWorkoutIcon(workout);
+    return !!icon && icon !== 'charging' && !workout.isSingle;
+}
+
 async function loadStats() {
     const user = await getFirebaseUser();
     if (!user) return;
@@ -6559,10 +6566,7 @@ async function loadStats() {
     if (!result.success) return;
     
     // ★★★ ИСКЛЮЧАЕМ ЗАРЯДКУ И ОДИНОЧНЫЕ УПРАЖНЕНИЯ (ДЛЯ ТРЕНИРОВОК) ★★★
-        const workouts = result.data.filter(w => {
-            const icon = getWorkoutIcon(w);
-            return icon && icon !== 'charging' && !w.isSingle;
-        });
+    const workouts = result.data.filter(countsAsWorkout);
 
     // ★★★ ДЛЯ ПОДСЧЁТА УПРАЖНЕНИЙ БЕРЁМ ВСЕ, ВКЛЮЧАЯ ОДИНОЧНЫЕ ★★★
     const allWorkouts = result.data.filter(w => getWorkoutIcon(w) !== 'charging');
@@ -6753,6 +6757,7 @@ async function loadProfile() {
     const profileResult = await getUserProfile(user.uid);
     if (!profileResult.success) return;
     const profile = profileResult.data;
+    FirstRun.refreshProfile(user.uid,profile);
     // ★★★ СИНХРОНИЗИРУЕМ PREMIUM ★★★
     window._userPremium = profile.premium === true;
     const xp = profile.totalXp || 0;
@@ -6936,154 +6941,59 @@ document.getElementById('saveProfileBtn')?.addEventListener('click', async () =>
 });
 
 // ===================СЛУШАТЕЛЬ АВТОРИЗАЦИИ ===================
-firebase.auth().onAuthStateChanged(user => initializeAccount(user));
+let accountGeneration = 0;
+let initializingUid = null;
+firebase.auth().onAuthStateChanged(user => {
+    if (user && AuthFlow.changing) return;
+    if (AuthFlow.handlingLink) { AuthFlow.handleLink(); return; }
+    initializeAccount(user);
+});
 
-async function initializeAccount(user, afterVerification = false) {
-    // ★★★ ЕДИНАЯ ТОЧКА УПРАВЛЕНИЯ СЛУШАТЕЛЯМИ ★★★
-    setupInviteListener(user);
-    setupFriendAcceptedListener(user);
-
-    // ★★★ ПРОВЕРЯЕМ ФЛАГ РЕГИСТРАЦИИ ★★★
-    if (isRegistering && user && !afterVerification) {
-        console.log('⏳ Идёт регистрация, пропускаем onAuthStateChanged');
-        return;
-    }
-    
+async function initializeAccount(user) {
+    if (user && initializingUid === user.uid) return;
+    const generation = ++accountGeneration;
+    const current = () => generation === accountGeneration && firebase.auth().currentUser?.uid === user?.uid;
     const bottomNav = document.getElementById('bottomNav');
-    let firstVisit = afterVerification;
+    initializingUid = user?.uid || null;
+    isDataLoaded = false;
+    FirstRun.close();
+    setupInviteListener(null);
+    setupFriendAcceptedListener(null);
+    bottomNav.style.display = 'none';
     try {
-        // ★★★ ЕСЛИ ПОЛЬЗОВАТЕЛЬ НЕ АВТОРИЗОВАН — СРАЗУ ПОКАЗЫВАЕМ HERO ★★★
         if (!user) {
-            document.getElementById('profileSetup').close();
-            isDataLoaded = false;
-            console.log('👤 Пользователь не авторизован');
-            if (bottomNav) bottomNav.style.display = 'none';
-            if (verificationExit) {
-                const { target, email } = verificationExit;
-                verificationExit = null;
-                clearAuthFields();
-                switchToPage(target);
-                const field = document.getElementById(target === 'page-login' ? 'loginEmail' : 'regEmail');
-                field.value = email;
-                if (target === 'page-register-email') document.getElementById('regName').value = registerData.name;
-                if (field.offsetParent) field.focus();
-                return;
+            window._userPremium = false;
+            AuthFlow.signedOut();
+            return;
+        }
+        let offline = false;
+        try {
+            await user.reload();
+            if (user.emailVerified) await user.getIdToken(true);
+        } catch (error) {
+            if (error.code !== 'auth/network-request-failed') throw error;
+            if (user.emailVerified) {
+                offline = await FirstRun.restoreOffline(user);
+                if (!offline) throw error;
             }
-            showHero();
-            // ★★★ ПЛАВНО ПОКАЗЫВАЕМ КНОПКИ ★★★
-            showHeroButtons();
-            clearAuthFields();
-            return;
         }
-
-        try { 
-            if (!afterVerification) await user.reload();
-        } catch (e) { 
-            console.warn('Ошибка перезагрузки пользователя:', e); 
-        }
-
-        // ===== ПРОВЕРКА ПОДТВЕРЖДЕНИЯ ПОЧТЫ =====
+        if (!current()) return;
         if (!user.emailVerified) {
-            if (firebase.auth().currentUser?.uid !== user.uid) return;
-            isDataLoaded = false;
-            if (bottomNav) bottomNav.style.display = 'none';
-            showVerification(user);
-            // Удаляем только прежнюю заявку этого пользователя, если она существует.
-            const legacyQueue = firebase.firestore().collection('pendingDeletions').doc(user.uid);
-            legacyQueue.get().then(doc => doc.exists && legacyQueue.delete()).catch(console.warn);
+            AuthFlow.show('verify');
             return;
         }
-
-        if (isDataLoaded && !afterVerification) return;
-        firstVisit ||= Boolean(localStorage.getItem('pendingVerification_' + user.uid));
-        if (!firstVisit) {
-            const profile = await getUserProfile(user.uid);
-            firstVisit = profile.data?.profileSetupPending === true;
-        }
-        if (firebase.auth().currentUser?.uid !== user.uid) return;
-        if (firstVisit) {
-            window._justLoggedIn = false;
-            window._tutorialNeeded = false;
-            enterApp(true);
-            openProfileSetup(user.uid);
-        }
-
-                // ★★★ СОХРАНЯЕМ ФЛАГ ПОДТВЕРЖДЕНИЯ ПОЧТЫ В FIRESTORE ★★★
-        try {
-            await firebase.firestore().collection('users').doc(user.uid).set({
-                emailVerified: true,
-                ...(firstVisit ? { profileSetupPending: false, optionalTutorial: true } : {})
-            }, { merge: true });
-            localStorage.removeItem('pendingVerification_' + user.uid);
-            Cache.clearProfile(user.uid);
-        } catch (e) {
-            console.warn('Не удалось сохранить emailVerified:', e);
-        }
-
-                // ★★★ ОБНОВЛЯЕМ lastSeenAt — ДЛЯ ПЛЯШКИ "ОНЛАЙН СЕЙЧАС" ★★★
-        try {
-            await firebase.firestore().collection('users').doc(user.uid).set({
-                lastSeenAt: firebase.firestore.FieldValue.serverTimestamp()
-            }, { merge: true });
-        } catch (e) {
-            console.warn('Не удалось обновить lastSeenAt:', e);
-        }
-
-        // ★★★ ПОЧТА ПОДТВЕРЖДЕНА — УДАЛЯЕМ ИЗ PENDING ★★★
-        try {
-            await firebase.firestore()
-                .collection('pendingDeletions')
-                .doc(user.uid)
-                .delete();
-        } catch (e) {}
-
-        if (!firstVisit) {
-            switchToPage('page-loading');
-            if (bottomNav) bottomNav.style.display = 'none';
-        
-            // ★★★ УБЕЖДАЕМСЯ, ЧТО КНОПКА СКРЫТА ★★★
-            hideHeroButtons();
-            document.getElementById("enterWorkoutApp").disabled = true;
-            document.getElementById("photoLoadRecovery").hidden = true;
-        }
-        const firstPhotos = firstVisit ? null : exercisePhotos.startup();
-
-        // ★★★ ТЕПЕРЬ ГРУЗИМ ДАННЫЕ В ФОНЕ ★★★
-        console.log('📊 Загрузка данных...');
-        const [profileResult, workoutsResult] = await Promise.all([
-            getUserProfile(user.uid),
-            getUserWorkoutsFromFirestore(user.uid)
-        ]);
-
-let profile = null;
-if (profileResult.success) {
-    profile = profileResult.data;
-} else {
-    const newProfile = {
-        displayName: user.displayName || user.email?.split('@')[0] || 'Пользователь',
-        avatar: 'bodybuilding',
-        level: 1,
-        totalXp: 0,
-        createdAt: new Date().toISOString(),
-        tutorialCompleted: false
-    };
-    await saveUserProfile(user.uid, newProfile);
-    profile = newProfile;
-}
-
-// ★★★ СИНХРОНИЗИРУЕМ PREMIUM ИЗ FIRESTORE ★★★
-window._userPremium = profile.premium === true;
-
-        clearAuthFields();
-
-        if (document.readyState !== 'complete') {
-            await new Promise(resolve => {
-                window.addEventListener('load', resolve, { once: true });
-            });
-        }
-
-        await new Promise(resolve => setTimeout(resolve, 200));
-
+        if (!offline) await AuthFlow.persistSignup(user);
+        const fullLogin = AuthFlow.takeLogin() || sessionStorage.getItem('sportapp.login.' + user.uid) === 'pending';
+        if (fullLogin) sessionStorage.setItem('sportapp.login.' + user.uid,'pending');
+        if (!offline) await FirstRun.prepare(user, fullLogin);
+        if (!current()) return;
+        sessionStorage.removeItem('sportapp.login.' + user.uid);
+        AuthFlow.clear();
+        enterApp();
+        FirstRun.render();
+        setupInviteListener(user);
+        setupFriendAcceptedListener(user);
+        exercisePhotos.startup().catch(console.warn);
         if (typeof refreshAutoCarousel === 'function') refreshAutoCarousel();
 
         // ★★★ ЕДИНАЯ ПАРАЛЛЕЛЬНАЯ ЗАГРУЗКА ★★★
@@ -7155,74 +7065,20 @@ applySavedStatsOrder();
 applySavedWorkoutsOrder();
 applySavedWorldStatsOrder();
 
-        window._tutorialNeeded = !firstVisit && profile.tutorialCompleted === false && !profile.optionalTutorial;
-
-        if (typeof syncPendingWorkouts === 'function') {
-            syncPendingWorkouts();
-        }
-        
-        if (firstVisit) {
-            if (firebase.auth().currentUser?.uid === user.uid) isDataLoaded = true;
-            return;
-        }
-        const photoWorkouts = Array.isArray(customWorkouts) ? customWorkouts : [];
-        let photosReady = (await Promise.all([firstPhotos, exercisePhotos.startup(photoWorkouts, false)])).every(Boolean);
-        const recovery = document.getElementById('photoLoadRecovery');
-        while (!photosReady) {
-            if (firebase.auth().currentUser?.uid !== user.uid) return;
-            recovery.hidden = false;
-            const action = await new Promise(resolve => {
-                document.getElementById('retryWorkoutPhotos').onclick = () => resolve('retry');
-                document.getElementById('skipWorkoutPhotos').onclick = () => resolve('skip');
-            });
-            recovery.hidden = true;
-            if (action === 'skip') break;
-            photosReady = await exercisePhotos.startup(photoWorkouts);
-        }
-        if (firebase.auth().currentUser?.uid !== user.uid) return;
-        document.getElementById('enterWorkoutApp').disabled = false;
-        // ★★★ УСТАНАВЛИВАЕМ ФЛАГ, ЧТО ДАННЫЕ ЗАГРУЖЕНЫ ★★★
+        if (!current()) return;
+        if (typeof syncPendingWorkouts === 'function') syncPendingWorkouts();
         isDataLoaded = true;
-
-        // ★★★ ЕСЛИ ЭТО ЛОГИН — СРАЗУ ВХОДИМ В ПРИЛОЖЕНИЕ ★★★
-        if (window._justLoggedIn) {
-            window._justLoggedIn = false;
-            console.log('🚀 Автовход после логина');
-            enterApp();
-            return;
-        }
-
-        console.log('✅ Данные загружены, показываем кнопку');
-
-        // ★★★ ПРОВЕРЯЕМ ОТЛОЖЕННОЕ ПРИГЛАШЕНИЕ (ЕСЛИ ПОЛЬЗОВАТЕЛЬ УЖЕ В ПРИЛОЖЕНИИ) ★★★
-        setTimeout(() => {
-            tryOpenPendingInvite();
-        }, 1500);
-
-        // ★★★ ПЛАВНО ПОКАЗЫВАЕМ КНОПКУ ★★★
-        showHeroButtons();
-
     } catch (error) {
-        console.error('❌ Ошибка в onAuthStateChanged:', error);
-        if (firstVisit && bottomNav?.style.display === 'block') {
-            showToast('Не удалось загрузить часть данных. Проверьте подключение.');
-            return;
+        if (!current()) return;
+        console.warn('Не удалось загрузить аккаунт:', error);
+        if (FirstRun.ready && bottomNav.style.display === 'block') {
+            showToast('Не удалось загрузить часть данных. Проверь подключение.');
+        } else {
+            FirstRun.close();
+            AuthFlow.show('retry','Не удалось загрузить аккаунт. Проверь подключение к интернету и попробуй снова.');
         }
-        isDataLoaded = false;
-        if (bottomNav) bottomNav.style.display = 'none';
-        
-        document.querySelectorAll('.page').forEach(p => {
-            p.style.display = 'none';
-            p.classList.remove('page-active');
-        });
-        
-        const loginPage = document.getElementById('page-login');
-        if (loginPage) {
-            loginPage.style.display = 'block';
-            loginPage.classList.add('page-active');
-        }
-        clearAuthFields();
-        showHeroButtons();
+    } finally {
+        if (generation === accountGeneration) initializingUid = null;
     }
 }
 
@@ -7237,8 +7093,6 @@ function showHero() {
         heroPage.classList.add('page-active');
         heroPage.style.display = 'block';
     }
-    clearAuthFields();
-
     // ★★★ ЗАПУСКАЕМ АНИМАЦИЮ ФИЧ ★★★
     triggerHeroAnimations();
     // ★ Кнопки появятся сами после анимации (через showHeroButtons)
@@ -7324,12 +7178,6 @@ function triggerHeroAnimations() {
 // =================== РЕГИСТРАЦИЯ (ПОШАГОВАЯ) ===================
 
 // Хранилище данных регистрации
-let registerData = {
-    name: '',
-    email: '',
-    password: ''
-};
-
 function switchToPage(pageId) {
     // Сначала скрываем ВСЕ страницы
     document.querySelectorAll('.page').forEach(p => {
@@ -7349,571 +7197,6 @@ function switchToPage(pageId) {
         if (pageId === 'page-loading') {
             triggerLoadingAnimations();
         }
-    }
-}
-
-let verificationExit = null;
-function authFeedback(message) {
-    const status = document.querySelector('.page-active .auth-feedback');
-    if (status) status.textContent = message;
-}
-document.querySelectorAll('[data-auth-back]').forEach(button => {
-    button.onclick = () => {
-        if (isRegistering || document.getElementById('loginStep2Btn').disabled) return;
-        if (button.dataset.authBack === 'hero') showHero();
-        else switchToPage('page-' + button.dataset.authBack);
-    };
-});
-
-// Шаг 1: Имя
-document.getElementById('registerFormStep1')?.addEventListener('submit', function(e) {
-    e.preventDefault();
-
-    const nameInput = document.getElementById('regName');
-    const consentCheckbox = document.getElementById('regConsentCheckbox');
-
-    const name = nameInput.value.trim();
-
-    if (!name) {
-        nameInput.classList.add('error');
-        authFeedback('⚠️ Введите ваше имя');
-        return;
-    }
-    nameInput.classList.remove('error');
-
-    // ★★★ ПРОВЕРЯЕМ СОГЛАСИЕ ★★★
-if (!consentCheckbox.checked) {
-    consentCheckbox.classList.add('error');
-    authFeedback('⚠️ Примите условия, чтобы продолжить');
-    return;
-}
-consentCheckbox.classList.remove('error');
-
-// ★ Проверяем второй чекбокс
-const consentDataCheckbox = document.getElementById('regConsentDataCheckbox');
-if (!consentDataCheckbox.checked) {
-    consentDataCheckbox.classList.add('error');
-    authFeedback('⚠️ Дайте согласие на обработку данных');
-    return;
-}
-consentDataCheckbox.classList.remove('error');
-
-    registerData.name = name;
-
-    switchToPage('page-register-email');
-    document.getElementById('regEmail').focus();
-});
-
-// Шаг 2: Почта (регистрация)
-document.getElementById('registerFormStep2')?.addEventListener('submit', function(e) {
-    e.preventDefault();
-    
-    const emailInput = document.getElementById('regEmail');
-    const email = emailInput.value.trim();
-    
-    if (!email) {
-        emailInput.classList.add('error');
-        authFeedback('⚠️ Введите вашу почту');
-        return;
-    }
-    
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-        emailInput.classList.add('error');
-        authFeedback('⚠️ Неверный формат email');
-        return;
-    }
-    
-    emailInput.classList.remove('error');
-    registerData.email = email;
-    
-    switchToPage('page-register-password');
-    document.getElementById('regPassword').focus();
-});
-
-// ★★★ ФЛАГ ДЛЯ ПРЕДОТВРАЩЕНИЯ СРАБАТЫВАНИЯ onAuthStateChanged ★★★
-let isRegistering = false;
-
-// Шаг 3: Пароль + создание аккаунта
-document.getElementById('registerFormStep3')?.addEventListener('submit', async function(e) {
-    e.preventDefault();
-    
-    const passwordInput = document.getElementById('regPassword');
-    const password = passwordInput.value;
-    const btn = document.getElementById('registerStep3Btn');
-    
-    if (!password || password.length < 6) {
-        passwordInput.classList.add('error');
-        authFeedback('⚠️ Пароль должен быть минимум 6 символов');
-        return;
-    }
-    passwordInput.classList.remove('error');
-    
-    if (isRegistering) return;
-    isRegistering = true;
-    btn.disabled = true;
-    
-    try {
-        const result = await firebase.auth().createUserWithEmailAndPassword(
-            registerData.email, 
-            password
-        );
-        
-        await result.user.updateProfile({ displayName: registerData.name }).catch(error => console.warn('Не удалось обновить имя в Auth:', error));
-        
-        await saveUserProfile(result.user.uid, {
-            displayName: registerData.name,
-            email: registerData.email,
-            avatar: 'bodybuilding',
-            level: 1,
-            totalXp: 0,
-            createdAt: new Date().toISOString(),
-            tutorialCompleted: false,
-            optionalTutorial: true,
-            profileSetupPending: true
-        });
-        
-        localStorage.setItem('pendingVerification_' + result.user.uid, 'true');
-        passwordInput.value = '';
-        registerData.password = '';
-        showVerification(result.user);
-        await sendRegistrationLetter(result.user);
-    } catch (error) {
-        let message = 'Ошибка регистрации';
-        const emailInput = document.getElementById('regEmail');
-        const passwordInputLocal = document.getElementById('regPassword');
-        
-        // ★★★ ОЧИЩАЕМ ОШИБКИ СО ВСЕХ ПОЛЕЙ ★★★
-        emailInput.classList.remove('error');
-        passwordInputLocal.classList.remove('error');
-        
-        switch (error.code) {
-            case 'auth/email-already-in-use':
-                switchToPage('page-login');
-                document.getElementById('loginEmail').value = registerData.email;
-                document.getElementById('loginPassword').value = '';
-                passwordInput.value = '';
-                registerData.password = '';
-                authFeedback('Эта почта уже зарегистрирована. Войдите в аккаунт.');
-                document.getElementById('loginEmail').focus();
-                return;
-            case 'auth/invalid-email':
-                message = 'Неверный формат почты';
-                emailInput.classList.add('error');
-                break;
-                
-            case 'auth/weak-password':
-                message = 'Пароль должен быть минимум 6 символов';
-                passwordInputLocal.classList.add('error');
-                break;
-                
-            case 'auth/network-request-failed':
-                message = 'Проверьте интернет-соединение';
-                break;
-                
-            case 'auth/too-many-requests':
-                message = 'Слишком много попыток. Подождите.';
-                break;
-                
-            case 'auth/operation-not-allowed':
-                message = 'Регистрация временно отключена';
-                break;
-                
-            default:
-                message = error.message || 'Произошла ошибка, попробуйте позже';
-        }
-        
-        authFeedback('❌ ' + message);
-        btn.disabled = false;
-        
-    } finally {
-        isRegistering = false;
-        btn.disabled = false;
-    }
-});
-
-function showVerification(user) {
-    switchToPage('page-register-verify');
-    document.getElementById('verifyEmail').textContent = user.email;
-    document.getElementById('verifyStatus').textContent = '';
-}
-
-async function sendRegistrationLetter(user) {
-    const button = document.getElementById('resendRegisterEmail');
-    if (!user || button.disabled) return;
-    const status = document.getElementById('verifyStatus');
-    const key = 'verificationSent_' + user.uid;
-    const remaining = Math.ceil((Number(localStorage.getItem(key)) + 60000 - Date.now()) / 1000);
-    if (remaining > 0) {
-        status.textContent = 'Повторить отправку можно через ' + remaining + ' сек.';
-        return;
-    }
-    button.disabled = true;
-    try {
-        await user.sendEmailVerification();
-        localStorage.setItem(key, String(Date.now()));
-        status.textContent = 'Письмо отправлено. Проверьте входящие.';
-    } catch (error) {
-        status.textContent = error.code === 'auth/too-many-requests'
-            ? 'Слишком много запросов. Попробуйте позже.'
-            : 'Не удалось отправить письмо. Проверьте соединение и повторите отправку.';
-    } finally {
-        button.disabled = false;
-    }
-}
-document.getElementById('resendRegisterEmail').onclick = () => sendRegistrationLetter(firebase.auth().currentUser);
-async function leaveVerification(changeEmail) {
-    const user = firebase.auth().currentUser;
-    if (!user || verificationExit) return;
-    const canReuseName = registerData.name && document.getElementById('regConsentCheckbox').checked
-        && document.getElementById('regConsentDataCheckbox').checked;
-    verificationExit = {
-        target: changeEmail ? (canReuseName ? 'page-register-email' : 'page-register') : 'page-login',
-        email: user.email
-    };
-    try {
-        await firebase.auth().signOut();
-    } catch {
-        verificationExit = null;
-        document.getElementById('verifyStatus').textContent = 'Не удалось выйти. Попробуйте ещё раз.';
-    }
-}
-document.getElementById('verifyBack').onclick = () => leaveVerification(false);
-document.getElementById('changeRegisterEmail').onclick = () => leaveVerification(true);
-
-// Возврат из почты и кнопка подтверждения используют одну проверку.
-const verifyRegistrationButton = document.getElementById('registerVerifyBtn');
-async function checkRegistrationEmail(manual = false) {
-    const page = document.getElementById('page-register-verify');
-    if (!page.classList.contains('page-active') || verifyRegistrationButton.disabled) return;
-    const user = firebase.auth().currentUser;
-    if (!user) return;
-    verifyRegistrationButton.disabled = true;
-    try {
-        await user.reload();
-        if (firebase.auth().currentUser?.uid !== user.uid) return;
-        if (user.emailVerified && !verificationExit) {
-            await user.getIdToken(true);
-            if (firebase.auth().currentUser?.uid !== user.uid || verificationExit) return;
-            await initializeAccount(user, true);
-        } else if (manual) {
-            document.getElementById('verifyStatus').textContent = 'Почта пока не подтверждена. Откройте ссылку в письме.';
-        }
-    } catch (error) {
-        if (manual) document.getElementById('verifyStatus').textContent = 'Не удалось проверить почту. Попробуйте ещё раз.';
-    } finally {
-        verifyRegistrationButton.disabled = false;
-    }
-}
-verifyRegistrationButton.addEventListener('click', () => checkRegistrationEmail(true));
-window.addEventListener('focus', () => checkRegistrationEmail());
-document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) checkRegistrationEmail();
-});
-
-function openProfileSetup(uid) {
-    const dialog = document.getElementById('profileSetup');
-    if (dialog.open) return;
-    const form = document.getElementById('setupForm');
-    const sections = Array.from(form.querySelectorAll('section'));
-    const next = document.getElementById('setupNext');
-    const skip = document.getElementById('setupSkip');
-    const error = document.getElementById('setupError');
-    const title = document.getElementById('setupTitle');
-    let step = 0;
-    form.reset();
-
-    function render() {
-        sections.forEach((section, index) => {
-            section.hidden = index !== step;
-            section.querySelectorAll('input, select').forEach(field => field.disabled = section.hidden);
-        });
-        form.querySelectorAll('.step-dot').forEach((dot, index) => {
-            dot.classList.toggle('active', index <= step);
-        });
-        title.textContent = sections[step].dataset.title;
-        next.textContent = step === sections.length - 1 ? 'Пройти обучение' : 'Далее';
-        error.textContent = '';
-        next.disabled = skip.disabled = false;
-        title.focus();
-    }
-
-    function advance() {
-        if (step === sections.length - 1) dialog.close();
-        else { step++; render(); }
-    }
-
-    form.querySelector('.setup-close').onclick = () => dialog.close();
-    skip.onclick = advance;
-    form.onsubmit = async event => {
-        event.preventDefault();
-        if (next.disabled || firebase.auth().currentUser?.uid !== uid) return;
-        if (step === sections.length - 1) {
-            dialog.close();
-            restartTutorial();
-            return;
-        }
-        next.disabled = skip.disabled = true;
-        try {
-            if (step < 2) {
-                const choice = sections[step].querySelector('select');
-                if (!choice.value) {
-                    error.textContent = 'Выберите вариант или пропустите шаг.';
-                    return;
-                }
-                const saved = await updateUserProfile(uid, { [choice.name]: choice.value });
-                if (!saved.success) throw new Error(saved.error);
-            } else {
-                const values = {};
-                for (const input of sections[step].querySelectorAll('input')) {
-                    if (input.value !== '') values[input.name] = input.valueAsNumber;
-                }
-                if (Object.keys(values).length) {
-                    await firebase.firestore().collection('measurements').doc('registration-' + uid).set({
-                        ...values, userId: uid, date: new Date().toISOString(),
-                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-                }
-            }
-            if (dialog.open && firebase.auth().currentUser?.uid === uid) advance();
-        } catch (err) {
-            error.textContent = 'Не удалось сохранить данные. Попробуйте ещё раз или пропустите шаг.';
-        } finally {
-            next.disabled = skip.disabled = false;
-        }
-    };
-    dialog.showModal();
-    render();
-}
-
-// =================== ПОВТОРНАЯ ОТПРАВКА ПИСЬМА ===================
-
-// =================== ВХОД (ПОШАГОВЫЙ) ===================
-
-// Хранилище данных входа
-let loginData = {
-    email: '',
-    password: ''
-};
-
-// Шаг 1: Почта
-document.getElementById('loginFormStep1')?.addEventListener('submit', function(e) {
-    e.preventDefault();
-    
-    const emailInput = document.getElementById('loginEmail');
-    const email = emailInput.value.trim();
-    
-    if (!email) {
-        emailInput.classList.add('error');
-        authFeedback('⚠️ Введите вашу почту');
-        return;
-    }
-    
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-        emailInput.classList.add('error');
-        authFeedback('⚠️ Неверный формат email');
-        return;
-    }
-    
-    emailInput.classList.remove('error');
-    loginData.email = email;
-    
-    const forgotLink = document.getElementById('forgotPasswordLink');
-    if (forgotLink) {
-        forgotLink.style.visibility = 'visible';
-    }
-    
-    switchToPage('page-login-password');
-    document.getElementById('loginPassword').focus();
-});
-
-// Шаг 2: Пароль + вход
-document.getElementById('loginFormStep2')?.addEventListener('submit', async function(e) {
-    e.preventDefault();
-    
-    const passwordInput = document.getElementById('loginPassword');
-    const password = passwordInput.value;
-    const btn = document.getElementById('loginStep2Btn');
-    
-    if (!password) {
-        passwordInput.classList.add('error');
-        authFeedback('⚠️ Введите пароль');
-        return;
-    }
-    passwordInput.classList.remove('error');
-    
-    loginData.password = password;
-    
-    if (btn.disabled) return;
-    btn.disabled = true;
-    
-    try {
-        const result = await firebase.auth().signInWithEmailAndPassword(
-            loginData.email,
-            loginData.password
-        );
-        
-        passwordInput.value = '';
-        loginData.password = '';
-        if (!result.user.emailVerified) {
-            showVerification(result.user);
-            return;
-        }
-        window._justLoggedIn = true;
-        loginData.email = '';
-    } catch (error) {
-        let message = '';
-        let showForgotLink = false;
-        
-        if (error.code === 'auth/invalid-credential' || 
-            error.code === 'auth/user-not-found' || 
-            error.code === 'auth/wrong-password') {
-            message = 'Неверный email или пароль.';
-            showForgotLink = true;
-        } else if (error.code === 'auth/invalid-email') {
-            message = 'Неверный формат email.';
-        } else if (error.code === 'auth/too-many-requests') {
-            message = 'Слишком много попыток. Подождите.';
-            showForgotLink = true;
-        } else if (error.code === 'auth/network-request-failed') {
-            message = 'Проверьте интернет-соединение';
-        } else {
-            message = 'Ошибка входа. Попробуйте позже';
-        }
-        
-if (showForgotLink) {
-    const forgotLink = document.getElementById('forgotPasswordLink');
-    if (forgotLink) {
-        forgotLink.style.visibility = 'visible';
-    }
-}
-        
-        passwordInput.classList.add('error');
-        authFeedback('❌ ' + message);
-    } finally {
-        btn.disabled = false;
-    }
-});
-
-// =================== ВОССТАНОВЛЕНИЕ ПАРОЛЯ (БЕЗ МОДАЛКИ) ===================
-
-async function sendPasswordReset() {
-    if (!loginData.email) {
-        authFeedback('⚠️ Сначала введите почту');
-        return;
-    }
-    
-    const forgotLink = document.getElementById('forgotPasswordLink');
-    const linkElement = forgotLink?.querySelector('a');
-    
-    if (linkElement) {
-        linkElement.style.pointerEvents = 'none';
-    }
-    
-    try {
-        await firebase.auth().sendPasswordResetEmail(loginData.email);
-        authFeedback('📧 Письмо для сброса пароля отправлено');
-        
-        if (forgotLink) {
-            forgotLink.style.visibility = 'visible';
-        }
-        
-    } catch (error) {
-        let message = 'Ошибка отправки';
-        if (error.code === 'auth/invalid-email') {
-            message = 'Неверный формат почты';
-        } else if (error.code === 'auth/too-many-requests') {
-            message = 'Слишком много попыток. Подождите.';
-        }
-        authFeedback('❌ ' + message);
-    } finally {
-        if (linkElement) {
-            linkElement.style.pointerEvents = 'auto';
-            linkElement.style.opacity = '1';
-            linkElement.textContent = 'Восстановить';
-        }
-    }
-}
-
-// =================== ОБНОВЛЁННЫЕ ФУНКЦИИ НАВИГАЦИИ ===================
-
-function showRegister() {
-    document.querySelectorAll('.page').forEach(p => {
-        p.classList.remove('page-active');
-        p.style.display = 'none';
-    });
-    const registerPage = document.getElementById('page-register');
-    registerPage.classList.add('page-active');
-    registerPage.style.display = 'block';
-
-    document.getElementById('regName').value = '';
-    document.getElementById('regEmail').value = '';
-    document.getElementById('regPassword').value = '';
-    registerData = { name: '', email: '', password: '' };
-
-    // ★ Сброс чекбокса согласия
-    const consent = document.getElementById('regConsentCheckbox');
-    if (consent) {
-        consent.checked = false;
-        consent.classList.remove('error');
-    }
-
-    const consentData = document.getElementById('regConsentDataCheckbox');   // ← добавили
-if (consentData) {                                                        // ← добавили
-    consentData.checked = false;                                          // ← добавили
-    consentData.classList.remove('error');                                // ← добавили
-}                                                                         // ← добавили
-
-    clearAuthFields();
-}
-
-function showLogin() {
-    // Показываем первый шаг входа
-    document.querySelectorAll('.page').forEach(p => {
-        p.classList.remove('page-active');
-        p.style.display = 'none';
-    });
-    const loginPage = document.getElementById('page-login');
-    loginPage.classList.add('page-active');
-    loginPage.style.display = 'block';
-    
-    // Очищаем поля
-    document.getElementById('loginEmail').value = '';
-    document.getElementById('loginPassword').value = '';
-    loginData = { email: '', password: '' };
-    clearAuthFields();
-}
-
-// ===================ОЧИСТКА ПОЛЕЙ ВВОДА ===================
-function clearAuthFields() {
-    const loginEmail = document.getElementById('loginEmail');
-    const loginPassword = document.getElementById('loginPassword');
-
-    if (loginEmail) {
-        loginEmail.value = '';
-        loginEmail.classList.remove('error');
-    }
-    if (loginPassword) {
-        loginPassword.value = '';
-        loginPassword.classList.remove('error');
-    }
-
-    const regName = document.getElementById('regName');
-    const regEmail = document.getElementById('regEmail');
-    const regPassword = document.getElementById('regPassword');
-
-    if (regName) {
-        regName.value = '';
-        regName.classList.remove('error');
-    }
-    if (regEmail) {
-        regEmail.value = '';
-        regEmail.classList.remove('error');
-    }
-    if (regPassword) {
-        regPassword.value = '';
-        regPassword.classList.remove('error');
     }
 }
 
@@ -7942,8 +7225,8 @@ async function logout() {
     );
 }
 
-function enterApp(firstVisit = false) {
-    if (document.querySelector('#page-loading.page-active #enterWorkoutApp:disabled')) return;
+function enterApp() {
+    if (!FirstRun.ready || !firebase.auth().currentUser?.emailVerified) return;
     exercisePhotos.background();
     // ★★★ ЗАПУСКАЕМ СЛУШАТЕЛЬ ВЫЗОВОВ ★★★
     if (typeof startChallengesListener === 'function') {
@@ -7963,9 +7246,6 @@ function enterApp(firstVisit = false) {
     window.navigateTo('workouts');
     document.getElementById('bottomNav').style.display = 'block';
 
-    // Проверяем сохранённую тренировку только после входа в основной интерфейс.
-    setTimeout(showResumePersonalTrainingPrompt, 700);
-
     refreshNotificationData();
 
     // Раскрываем все блоки (аккордеоны)
@@ -7974,14 +7254,10 @@ function enterApp(firstVisit = false) {
         saveBlocksState();
     }, 100);
 
-    // ★★★ ЗАПУСКАЕМ ТУТОРИАЛ ТОЛЬКО ПОСЛЕ НАЖАТИЯ КНОПКИ ★★★
-    if (firstVisit === true) return;
-    const needsTutorial = window._tutorialNeeded && !isTutorialCompleted();
-    if (needsTutorial) {
-        console.log('🎓 Запускаем обучение после нажатия кнопки "Начать тренироваться"');
-        setTimeout(() => startTutorial(), 500);
-    }
+}
 
+function afterAccountGate() {
+    setTimeout(showResumePersonalTrainingPrompt, 700);
     // ★★★ ОФЛАЙН-МОДАЛКА ★★★
     if (!navigator.onLine) {
         setTimeout(() => {
@@ -8690,15 +7966,7 @@ function getAllExercises() {
         'Женское счастье': 'woman'
     };
     
-    // ★★★ ПОЛУЧАЕМ ИНВЕНТАРЬ ПОЛЬЗОВАТЕЛЯ ★★★
-    const userInventory = getUserInventoryFromStorage();
-    console.log('📦 Инвентарь пользователя:', userInventory);
-    
-    // ★★★ ФИЛЬТРУЕМ ПО ИНВЕНТАРЮ ★★★
-    const filtered = filterExercisesByInventory(userInventory);
-    console.log('📋 Упражнений после фильтрации:', filtered.length, 'из', EXERCISES_CATALOG.length);
-    
-    return filtered.map(ex => ({
+    return EXERCISES_CATALOG.map(ex => ({
         ...ex,
         // Если у упражнения нет icon - берём по категории
         icon: ex.icon || categoryIconMap[ex.category] || null,
@@ -9501,7 +8769,8 @@ function createTutorialOverlay(step) {
         <div class="tutorial-dots">${dotsHtml}</div>
         <p class="tutorial-text">${step.text}</p>
         <div class="tutorial-buttons">
-            <button class="btn btn-primary" onclick="nextTutorialStep()">${buttonText}</button>
+            <button class="btn btn-secondary" onclick="finishTutorial(true)">Завершить обучение</button>
+            <button class="btn btn-primary" onclick="this.disabled=true; nextTutorialStep()">${buttonText}</button>
         </div>
     `;
     document.body.appendChild(tooltip);
@@ -9583,6 +8852,7 @@ function removeTutorialOverlay() {
 }
 
 function showTutorialStep(index) {
+    if (!tutorialActive) return;
     if (index >= tutorialSteps.length) {
         finishTutorial();
         return;
@@ -9593,7 +8863,7 @@ function showTutorialStep(index) {
 
     if (step.page) window.navigateTo(step.page);
 
-    const showOverlay = () => createTutorialOverlay(step);
+    const showOverlay = () => { if (tutorialActive && currentTutorialStep === index) createTutorialOverlay(step); };
 
     if (step.action) {
         setTimeout(async () => {
@@ -9616,12 +8886,13 @@ function nextTutorialStep() {
     setTimeout(() => showTutorialStep(nextIndex), 400);
 }
 
-async function finishTutorial() {
+async function finishTutorial(early = false) {
+    if (!tutorialActive) return;
+    tutorialActive = false;
     removeTutorialOverlay();
     setTutorialCompleted(); // ← Сохраняем в localStorage
-    const user = await getFirebaseUser();
-    if (user) await updateUserProfile(user.uid, { tutorialCompleted: true }); // ← Сохраняем в Firestore
-    tutorialActive = false;
+    const user = firebase.auth().currentUser;
+    if (user) updateUserProfile(user.uid, { tutorialCompleted: !early });
     document.removeEventListener('click', blockClicksDuringTutorial, true);
 
     localStorage.setItem(EDIT_PAGES_KEY, String(_savedEditPagesState));
@@ -9629,7 +8900,7 @@ async function finishTutorial() {
     updateEditPagesUI(_savedEditPagesState);
     updateEditWorkoutUI(_savedEditWorkoutState);
 
-    setTimeout(showRulesModal, 600);
+    await FirstRun.finishTutorial(early);
 }
 
 // =================== УМНЫЙ ШАГ ДЛЯ ТУТОРИАЛА ===================
@@ -10220,9 +9491,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         initFeedSearch();          // ★ добавили
 
-        // ★★★ ПРИ СТАРТЕ — КНОПКИ СКРЫТЫ ★★★
-    hideHeroButtons();
-    
+
     // 1. Очистка сессионных данных
     shownThisSession.clear();
     
@@ -10297,7 +9566,7 @@ let _lastHeartbeat = 0;
 const HEARTBEAT_INTERVAL = 10 * 60 * 1000;
 
 async function _sendHeartbeat() {
-    if (document.hidden) return;
+    if (document.hidden || !FirstRun.ready) return;
     const now = Date.now();
     if (now - _lastHeartbeat < HEARTBEAT_INTERVAL - 30_000) return;
     _lastHeartbeat = now;
@@ -10545,6 +9814,11 @@ async function deleteAccount() {
     }
 
     try {
+        const setupMeasurements = await firebase.firestore().collection('measurements').where('userId','==',user.uid).get();
+        for (const doc of setupMeasurements.docs) {
+            if (doc.id.startsWith('setup-' + user.uid + '-')) await doc.ref.delete();
+        }
+        await firebase.firestore().collection('accountOnboarding').doc(user.uid).delete();
         await firebase.firestore().collection('users').doc(user.uid).delete();
 
         const workoutsResult = await getUserWorkoutsFromFirestore(user.uid);
@@ -11648,61 +10922,6 @@ if (navItem) {
     if (finishBtn) {
         setTimeout(refreshNotificationData, 1000);
         return;
-    }
-});
-
-// =================== МОДАЛЬНОЕ ОКНО "ПРАВИЛА" ===================
-
-function showRulesModal() {
-    // Сбрасываем все чекбоксы при открытии
-    const checkboxes = document.querySelectorAll('#rulesModal .rule-checkbox');
-    checkboxes.forEach(cb => cb.checked = false);
-    
-    openModal('rulesModal');
-}
-
-function areAllRulesChecked() {
-    const checkboxes = document.querySelectorAll('#rulesModal .rule-checkbox');
-    let allChecked = true;
-    
-    checkboxes.forEach(cb => {
-        if (!cb.checked) {
-            allChecked = false;
-        }
-    });
-    
-    return allChecked;
-}
-
-function handleRulesAccept() {
-    if (areAllRulesChecked()) {
-        // Все правила приняты - закрываем окно
-        closeModal('rulesModal');
-        showToast('✅ Спасибо за честность! Приятных тренировок!');
-        console.log('✅ Все правила приняты, модальное окно закрыто');
-    } else {
-        // Не все правила приняты - показываем тост
-        showToast('⚠️ Примите все правила, чтобы продолжить');
-        console.log('⚠️ Не все правила приняты');
-    }
-}
-
-// =================== ИНИЦИАЛИЗАЦИЯ ===================
-
-// Привязываем обработчик к кнопке "Принять"
-document.addEventListener('DOMContentLoaded', function() {
-    const acceptBtn = document.getElementById('rulesAcceptBtn');
-    if (acceptBtn) {
-        acceptBtn.addEventListener('click', handleRulesAccept);
-    }
-});
-
-// ★★★ ИСПРАВЛЕНО: переключение ТОЛЬКО по чекбоксу ★★★
-// Убираем обработчик клика по тексту, оставляем только нативный change для чекбоксов
-document.addEventListener('change', function(event) {
-    if (event.target.classList.contains('rule-checkbox')) {
-        // Чекбокс переключился автоматически
-        console.log(`✅ Правило ${event.target.dataset.rule}: ${event.target.checked}`);
     }
 });
 
@@ -16748,6 +15967,7 @@ async function saveInventoryFromModal() {
             await updateUserProfile(user.uid, {
                 inventory: selectedInventory
             });
+            FirstRun.refreshProfile(user.uid,{inventory:selectedInventory});
             console.log('✅ Инвентарь сохранён в Firestore');
         }
     } catch (error) {
@@ -16768,6 +15988,7 @@ function updateInventoryStatus() {
     }
 
     const names = {
+        ...FirstRun.options,
         'dumbbells': 'Гантели',
         'mat': 'Коврик',
         'pullup': 'Турник'
@@ -16790,7 +16011,12 @@ function toggleInventory(btn) {
         selectedInventory.splice(index, 1);
         btn.classList.remove('selected');
     } else {
-        // Добавляем выделение
+        // Weight-free training is mutually exclusive with equipment.
+        if (inventory === 'none') selectedInventory = [];
+        else selectedInventory = selectedInventory.filter(item => item !== 'none');
+        for (const choice of document.querySelectorAll('#inventoryModal [data-inventory]')) {
+            choice.classList.toggle('selected', selectedInventory.includes(choice.dataset.inventory));
+        }
         selectedInventory.push(inventory);
         btn.classList.add('selected');
     }
@@ -16808,9 +16034,9 @@ async function loadInventoryFromProfile() {
         if (!user) return;
 
         const profileResult = await getUserProfile(user.uid);
-        if (profileResult.success && profileResult.data.inventory) {
+        if (profileResult.success) {
             // ★★★ ВОССТАНАВЛИВАЕМ ВЫБОР ИЗ ПРОФИЛЯ ★★★
-            selectedInventory = profileResult.data.inventory;
+            selectedInventory = profileResult.data.inventory || [];
 
             // Сохраняем в localStorage для быстрого доступа
             localStorage.setItem('userInventory', JSON.stringify(selectedInventory));
@@ -17175,10 +16401,7 @@ async function calculateStreak(userId) {
         const result = await getUserWorkoutsFromFirestore(userId); // ← уже кэш
         if (!result.success) return 0;
 
-        const workouts = result.data.filter(w => {
-            const icon = getWorkoutIcon(w);
-            return icon && icon !== 'charging' && !w.isSingle;
-        });
+        const workouts = result.data.filter(countsAsWorkout);
 
         if (workouts.length === 0) {
             Cache.setAggregate(cacheKey, 0);
@@ -17292,13 +16515,7 @@ function getUserInventoryFromStorage() {
         if (saved) {
             const parsed = JSON.parse(saved);
             if (Array.isArray(parsed)) {
-                // ★★★ УБИРАЕМ УСТАРЕВШИЕ ЗНАЧЕНИЯ ★★★
-                const cleaned = parsed.filter(item => item !== 'barbell');
-                if (cleaned.length !== parsed.length) {
-                    localStorage.setItem('userInventory', JSON.stringify(cleaned));
-                    console.log('🧹 Удалён устаревший инвентарь "barbell"');
-                }
-                return cleaned;
+                return parsed;
             }
         }
     } catch (e) {
@@ -19091,6 +18308,7 @@ function isInsideApp() {
 
 // ★★★ ОТКРЫВАЕМ ОТЛОЖЕННОЕ ПРИГЛАШЕНИЕ, КОГДА ПОЛЬЗОВАТЕЛЬ В ПРИЛОЖЕНИИ ★★★
 function tryOpenPendingInvite() {
+    if (FirstRun.blocked) return;
     // Сначала — приглашение в друзья
     const pendingInvite = localStorage.getItem('pendingFriendInvite');
     if (pendingInvite && isInsideApp()) {
@@ -20180,6 +19398,7 @@ async function loadBodyMeasurements() {
         const list = [];
         snap.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
 
+        FirstRun.refreshMeasurements(user.uid,list);
         _cachedMeasurements = list;
         renderBodyProgress(list);
     } catch (e) {
@@ -24016,6 +23235,7 @@ const PWA = {
 
     // ★ Проверяем ВСЕ условия
     canShowBanner() {
+        if (FirstRun.blocked) return;
         // 1. Уже установлено — нет
         if (this.isStandalone()) {
             console.log('📱 PWA: уже установлено');
@@ -24318,6 +23538,7 @@ const CHANGELOG = {
 
     // Проверить — надо ли показать модалку
     canShow() {
+        if (FirstRun.blocked) return false;
         // Уже видел эту версию — нет
         if (this.wasSeen()) {
             console.log('📋 Changelog: уже видел версию', this.CURRENT_VERSION);
