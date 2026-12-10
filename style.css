@@ -8301,32 +8301,59 @@ body.theme-dark-mode #premiumSlideshow {
 .pwa-install-steps li + li {
     margin-top: 0.5rem;
 }
-#profileSetup {
-    width: min(94vw, 420px);
-    max-height: 88vh;
-    overflow-y: auto;
-    box-sizing: border-box;
-    margin: auto;
-    border: 0;
-    border-radius: 16px;
-    padding: 1.25rem;
-    color: var(--dark);
-    background: var(--white);
-}
-#profileSetup::backdrop { background: rgba(0,0,0,.5); }
-#profileSetup .step-dots { width: calc(100% - 2.5rem); margin: .5rem 0 1.5rem; }
-#profileSetup .setup-close {
-    position: absolute; top: .25rem; right: .25rem;
-    width: 2.5rem; height: 2.5rem; border: 0; background: transparent;
-    color: inherit; font-size: 1.5rem; cursor: pointer;
-}
-#profileSetup .setup-actions { display: flex; gap: .5rem; margin-top: 1rem; }
-#profileSetup .setup-actions button { flex: 1; }
-#profileSetup .modal-text { margin-bottom: .75rem; }
-#setupError { font-size: .85rem; }
-
-.verification-card { display: grid; gap: .75rem; }
-.verification-card strong { overflow-wrap: anywhere; }
 .auth-back { background: transparent; border: 0; color: var(--accent); padding: .65rem; cursor: pointer; font: inherit; }
 .auth-feedback, #verifyStatus { color: var(--dark); font-size: .9rem; }
 .auth-feedback:empty, #verifyStatus:empty { display: none; }
+
+/* Account pages share the application's theme and button styles. */
+.auth-flow {
+    height: auto; min-height: 100svh; justify-content: center;
+    margin: auto; padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+}
+.auth-flow header, .first-header { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .5rem; }
+.auth-flow header { position: relative; }
+.auth-flow .auth-title { font-size: clamp(2.4rem, 11vw, 3.5rem); }
+.auth-flow header > button, #authNumber { position: absolute; }
+.auth-flow header > button { left: 0; font-size: 1.4rem; }
+#authNumber { right: 0; }
+.auth-flow .step-dots, #firstRun .step-dots { width: 100%; margin: .7rem 0 1.3rem; }
+#authForm, #authFields, #authFooter, .first-actions, .first-fields, #profileReminder:not([hidden]) { display: grid; gap: .75rem; }
+#authForm p:empty, #authFields:empty, #authFooter:empty, .first-fields:empty, .first-status:empty { display: none; }
+#authForm h2, #firstRun h2 { font-size: 1.55rem; line-height: 1.2; text-align: left; }
+#authForm :is(p,strong), #firstRun { overflow-wrap: anywhere; }
+#authForm p, .first-description, .first-fields small { color: var(--text-secondary); }
+.auth-field { display: grid; gap: .3rem; text-align: left; font-weight: 600; }
+.auth-input-row { display: flex; align-items: center; gap: .5rem; }
+.auth-input-row .form-input { min-width: 0; flex: 1; }
+.auth-input-row button { min-width: 2.75rem; }
+.auth-flow .consent-row, #firstRun .consent-row { display: flex; align-items: flex-start; gap: .6rem; }
+.auth-flow .consent-row a { color: var(--accent); text-decoration: underline; }
+.password-requirements { list-style: none; padding: 0; color: var(--text-secondary); }
+.password-requirements li::before { content: '○ '; }
+.password-requirements li.met::before { content: '✓ '; color: var(--accent); }
+.auth-flow button:disabled, #firstRun button:disabled { opacity: .48; cursor: default; }
+#firstRun {
+    width: min(94vw, 430px); max-height: 88dvh; overflow-y: auto; margin: auto; border: 0;
+    border-radius: 18px; padding: 1.35rem; background: var(--white); color: var(--dark);
+}
+#firstRun::backdrop { background: rgb(0 0 0 / 52%); }
+.first-header { color: var(--accent); margin-bottom: .85rem; }
+.first-header b { flex: 1; }
+.first-dismiss, .first-back { border: 0; background: transparent; color: inherit; font: inherit; min-width: 2.5rem; min-height: 2.5rem; cursor: pointer; }
+.first-dismiss { font-size: 1.45rem; }
+.first-back { order: -1; }
+.first-description, .first-actions:not(:empty), .first-fields:not(:empty) { margin-top: .75rem; }
+.first-choices { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; }
+.first-choice { display: grid; justify-items: center; align-content: center; min-height: 3rem; padding: .65rem; background: var(--bg-secondary); color: inherit; border: 1px solid var(--border-color); border-radius: 12px; font: inherit; cursor: pointer; }
+.first-choice[aria-pressed=true] { border-color: var(--accent); outline: 1px solid var(--accent); }
+.first-choice img { width: 100%; max-height: 105px; object-fit: contain; }
+.first-fields dt { font-weight: 700; margin-top: .65rem; }
+.first-fields dd { margin: .2rem 0 0; color: var(--text-secondary); }
+#firstRun [role=alert], #authForm #authStatus { color: var(--accent); }
+#profileReminder { position: relative; padding: 1rem; }
+#profileReminder .first-dismiss { position: absolute; top: .25rem; right: .25rem; }
+.first-choice { background: var(--light); border-color: var(--light-grey); }
+body.theme-dark-mode #firstRun { background: var(--bg-primary); color: #e2e8f0; }
+body.theme-dark-mode .first-choice { background: var(--bg-secondary); border-color: var(--border-color); }
+body.theme-dark-mode :is(#authForm, #firstRun) :is(p, dd, small) { color: #aab8ca; }
+.first-choice[aria-pressed=true], body.theme-dark-mode .first-choice[aria-pressed=true] { border-color: var(--accent); }

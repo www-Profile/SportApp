@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
     <!-- ★ Локальные стили — С ?v= для сброса кэша -->
-    <link rel="stylesheet" href="style.css?v=profile-setup-1">
+    <link rel="stylesheet" href="style.css?v=auth-flow-1">
 </head>
 <body class="theme-red">
     <!-- ===== СТРАНИЦА: ТРЕНИРОВКИ ===== -->
@@ -1416,6 +1416,7 @@
 
         <!-- ★★★ ВКЛАДКА: МОЙ ★★★ -->
         <div id="profileTab-my" class="profile-tab-content profile-tab-content-active">
+            <aside id="profileReminder" class="section-block" hidden></aside>
             <div class="section-block">
             <div class="profile-card">
                 <div class="profile-streak" id="profileStreak" onclick="openStreakModal()">
@@ -1983,272 +1984,22 @@
         </div>
     </div>
 
-<!-- ===== СТРАНИЦА: РЕГИСТРАЦИЯ (ШАГ 1 - ИМЯ) ===== -->
-<div id="page-register" class="page">
-    <div class="auth-container">
-        <h1 class="auth-title">SportApp</h1>
-        
-        <!-- ★★★ ПОЛОСКИ ШАГОВ (4 ШАГА) ★★★ -->
-        <div class="step-dots">
-            <div class="step-dot active"></div>
-            <div class="step-dot"></div>
-            <div class="step-dot"></div>
-            <div class="step-dot"></div>
-        </div>
-        
-        <div class="auth-card">
-<form id="registerFormStep1" novalidate>
-    <label class="form-label-large">Как вас зовут?</label>
-    <div class="input-with-btn">
-        <input type="text" id="regName" class="form-input" placeholder="Введите ваше имя" maxlength="30" required />
-        <button type="submit" class="btn-submit-arrow" id="registerStep1Btn">
-            <i class="fa-solid fa-chevron-right"></i>
-        </button>
-    </div>
-
-    <!-- ★★★ ЧЕКБОКС СОГЛАСИЯ ★★★ -->
-<label class="consent-row">
-    <input type="checkbox" id="regConsentCheckbox" />
-    <span>
-        Я принимаю
-        <a onclick="event.preventDefault(); event.stopPropagation(); openTermsModal();">Пользовательское соглашение</a>
-        и
-        <a onclick="event.preventDefault(); event.stopPropagation(); openPrivacyModal();">Политику конфиденциальности</a>
-    </span>
-</label>
-
-<label class="consent-row">
-    <input type="checkbox" id="regConsentDataCheckbox" />
-    <span>
-        Я даю согласие на
-        <a onclick="event.preventDefault(); event.stopPropagation(); openConsentModal();">обработку персональных данных</a>
-    </span>
-</label>
-</form>
-            <p class="auth-feedback" role="status"></p>
-            <button type="button" class="auth-back" data-auth-back="hero">Назад</button>
-        </div>
-    </div>
-</div>
-
-<!-- ===== СТРАНИЦА: РЕГИСТРАЦИЯ (ШАГ 2 - ПОЧТА) ===== -->
-<div id="page-register-email" class="page" style="display:none;">
-    <div class="auth-container">
-        <h1 class="auth-title">SportApp</h1>
-        
-        <!-- ★★★ ПОЛОСКИ ШАГОВ (4 ШАГА) ★★★ -->
-        <div class="step-dots">
-            <div class="step-dot active"></div>
-            <div class="step-dot active"></div>
-            <div class="step-dot"></div>
-            <div class="step-dot"></div>
-        </div>
-        
-        <div class="auth-card">
-            <form id="registerFormStep2" novalidate>
-                <label class="form-label-large">Ваша почта</label>
-                <div class="input-with-btn">
-                    <input type="email" id="regEmail" class="form-input" placeholder="example@mail.ru" maxlength="50" required />
-                    <button type="submit" class="btn-submit-arrow" id="registerStep2Btn">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                </div>
-            </form>
-            <p class="auth-feedback" role="status"></p>
-            <button type="button" class="auth-back" data-auth-back="register">Назад</button>
-        </div>
-    </div>
-</div>
-
-<!-- ===== СТРАНИЦА: РЕГИСТРАЦИЯ (ШАГ 3 - ПАРОЛЬ) ===== -->
-<div id="page-register-password" class="page" style="display:none;">
-    <div class="auth-container">
-        <h1 class="auth-title">SportApp</h1>
-        
-        <!-- ★★★ ПОЛОСКИ ШАГОВ (4 ШАГА) ★★★ -->
-        <div class="step-dots">
-            <div class="step-dot active"></div>
-            <div class="step-dot active"></div>
-            <div class="step-dot active"></div>
-            <div class="step-dot"></div>
-        </div>
-        
-        <div class="auth-card">
-            <form id="registerFormStep3" novalidate>
-                <label class="form-label-large">Придумайте пароль</label>
-                <div class="input-with-btn">
-                    <input type="password" id="regPassword" class="form-input" placeholder="Минимум 6 символов" maxlength="20" required />
-                    <button type="submit" class="btn-submit-arrow" id="registerStep3Btn">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                </div>
-            </form>
-            <p class="auth-feedback" role="status"></p>
-            <button type="button" class="auth-back" data-auth-back="register-email">Назад</button>
-        </div>
-    </div>
-</div>
-
-<!-- ===== СТРАНИЦА: РЕГИСТРАЦИЯ (ШАГ 4 - ПОДТВЕРЖДЕНИЕ ПОЧТЫ) ===== -->
-<div id="page-register-verify" class="page" style="display:none;">
-    <div class="auth-container">
-        <h1 class="auth-title">SportApp</h1>
-        
-        <!-- ★★★ ПОЛОСКИ ШАГОВ (4 ШАГА) ★★★ -->
-        <div class="step-dots">
-            <div class="step-dot active"></div>
-            <div class="step-dot active"></div>
-            <div class="step-dot active"></div>
-            <div class="step-dot active"></div>
-        </div>
-        
-<div class="auth-card verification-card">
-            <h2 class="form-label-large">Подтвердите почту</h2>
-            <strong id="verifyEmail"></strong>
-            <p>Откройте ссылку из письма и вернитесь в SportApp. Если письма нет, проверьте папку «Спам» или запросите новое.</p>
-            <p id="verifyStatus" role="status"></p>
-            <button type="button" class="btn btn-primary" id="registerVerifyBtn">Я подтвердил почту</button>
-            <button type="button" class="btn btn-secondary" id="resendRegisterEmail">Отправить письмо ещё раз</button>
-            <button type="button" class="auth-back" id="changeRegisterEmail">Зарегистрироваться с другой почтой</button>
-            <button type="button" class="auth-back" id="verifyBack">Назад ко входу</button>
-        </div>
-    </div>
-</div>
-
-<dialog id="profileSetup" aria-labelledby="setupTitle">
-    <form id="setupForm">
-        <div class="step-dots" aria-hidden="true">
-            <span class="step-dot"></span><span class="step-dot"></span>
-            <span class="step-dot"></span><span class="step-dot"></span>
-        </div>
-        <button type="button" class="setup-close" aria-label="Пропустить всю анкету">×</button>
-        <h2 class="modal-title" id="setupTitle" tabindex="-1"></h2>
-        <section data-title="Ваш пол">
-            <select class="form-input" name="gender" aria-label="Пол">
-                <option value="">Выберите пол</option>
-                <option value="male">Мужской</option>
-                <option value="female">Женский</option>
-            </select>
-        </section>
-        <section data-title="Цель тренировок" hidden>
-            <select class="form-input" name="trainingGoal" aria-label="Цель тренировок">
-                <option value="">Выберите цель</option>
-                <option>Набрать мышечную массу</option>
-                <option>Снизить вес</option>
-                <option>Развить выносливость</option>
-                <option>Поддерживать форму</option>
-            </select>
-        </section>
-        <section data-title="Ваши параметры" hidden>
-            <p class="modal-text">Можно заполнить только нужные замеры.</p>
-            <div class="form-row">
-                <div class="form-group" style="text-align:left;">
-                    <label class="form-label" for="regBodyHeight">Рост (см)</label>
-                    <input type="number" name="height" id="regBodyHeight" class="form-input"
-                           step="0.5" min="100" max="250" placeholder="—" />
-                </div>
-                <div class="form-group" style="text-align:left;">
-                    <label class="form-label" for="regBodyWeight">Вес (кг)</label>
-                    <input type="number" name="weight" id="regBodyWeight" class="form-input"
-                           step="0.1" min="20" max="500" placeholder="—" />
-                </div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group" style="text-align:left;">
-                    <label class="form-label" for="regBodyChest">Грудь (см)</label>
-                    <input type="number" name="chest" id="regBodyChest" class="form-input"
-                           step="0.5" min="30" max="300" placeholder="—" />
-                </div>
-                <div class="form-group" style="text-align:left;">
-                    <label class="form-label" for="regBodyWaist">Талия (см)</label>
-                    <input type="number" name="waist" id="regBodyWaist" class="form-input"
-                           step="0.5" min="30" max="300" placeholder="—" />
-                </div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group" style="text-align:left;">
-                    <label class="form-label" for="regBodyHips">Бёдра (см)</label>
-                    <input type="number" name="hips" id="regBodyHips" class="form-input"
-                           step="0.5" min="30" max="300" placeholder="—" />
-                </div>
-                <div class="form-group" style="text-align:left;">
-                    <label class="form-label" for="regBodyArm">Бицепс (см)</label>
-                    <input type="number" name="arm" id="regBodyArm" class="form-input"
-                           step="0.5" min="10" max="100" placeholder="—" />
-                </div>
-            </div>
-
-        </section>
-        <section data-title="Пройти обучение?" hidden>
-            <p class="modal-text">Посмотрите, как пользоваться SportApp. Обучение можно открыть позже в настройках.</p>
-        </section>
-        <p id="setupError" role="alert"></p>
-        <div class="setup-actions">
-            <button type="button" class="btn btn-secondary" id="setupSkip">Пропустить</button>
-            <button type="submit" class="btn btn-primary" id="setupNext">Далее</button>
-        </div>
-    </form>
-</dialog>
-
-<!-- ===== СТРАНИЦА: ВХОД (ШАГ 1 - ПОЧТА) ===== -->
 <div id="page-login" class="page">
-    <div class="auth-container">
-        <h1 class="auth-title">SportApp</h1>
-        
-        <!-- ★★★ ПОЛОСКИ ШАГОВ (2 ШАГА) ★★★ -->
-        <div class="step-dots">
-            <div class="step-dot active"></div>
-            <div class="step-dot"></div>
-        </div>
-        
-        <div class="auth-card">
-            <form id="loginFormStep1" novalidate>
-                <label class="form-label-large">Ваша почта</label>
-                <div class="input-with-btn">
-                    <input type="email" id="loginEmail" class="form-input" placeholder="example@mail.ru" maxlength="50" required />
-                    <button type="submit" class="btn-submit-arrow" id="loginStep1Btn">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                </div>
-            </form>
-            <p class="auth-feedback" role="status"></p>
-            <button type="button" class="auth-back" data-auth-back="hero">Назад</button>
-            <p class="auth-switch" style="visibility: hidden; margin-top: 0.8rem; height: 1.6rem;">Забыли пароль? <a >Восстановить</a></p>
-        </div>
-    </div>
+    <main class="auth-container auth-flow">
+        <header><button type="button" class="auth-back" id="authBack" aria-label="Назад">←</button>
+            <h1 class="auth-title">SportApp</h1><span id="authNumber"></span></header>
+        <div id="authProgress" class="step-dots" aria-hidden="true"></div>
+        <form id="authForm" class="auth-card" novalidate>
+            <h2 id="authTitle" tabindex="-1"></h2>
+            <p id="authDescription"></p>
+            <div id="authFields"></div>
+            <p id="authStatus" role="status" aria-live="polite"></p>
+            <button type="submit" class="btn btn-primary" id="authSubmit"></button>
+            <div id="authFooter"></div>
+        </form>
+    </main>
 </div>
-
-<!-- ===== СТРАНИЦА: ВХОД (ШАГ 2 - ПАРОЛЬ) ===== -->
-<div id="page-login-password" class="page" style="display:none;">
-    <div class="auth-container">
-        <h1 class="auth-title">SportApp</h1>
-        
-        <!-- ★★★ ПОЛОСКИ ШАГОВ (2 ШАГА) ★★★ -->
-        <div class="step-dots">
-            <div class="step-dot active"></div>
-            <div class="step-dot active"></div>
-        </div>
-        
-        <div class="auth-card">
-            <form id="loginFormStep2" novalidate>
-                <label class="form-label-large">Ваш пароль</label>
-                <div class="input-with-btn">
-                    <input type="password" id="loginPassword" class="form-input" placeholder="Введите пароль" maxlength="20" required />
-                    <button type="submit" class="btn-submit-arrow" id="loginStep2Btn">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                </div>
-            </form>
-            <p class="auth-feedback" role="status"></p>
-            <button type="button" class="auth-back" data-auth-back="login">Назад</button>
-            <p class="auth-switch" id="forgotPasswordLink" style="visibility: visible; margin-top: 0.8rem; height: 1.6rem;">
-                Забыли пароль? <a href="#" onclick="event.preventDefault(); sendPasswordReset()">Восстановить</a>
-            </p>
-        </div>
-    </div>
-</div>
+<dialog id="firstRun" aria-labelledby="firstTitle"></dialog>
 
 <!-- ===== НИЖНЯЯ НАВИГАЦИЯ (APPLE STYLE) ===== -->
 <nav class="bottom-nav" id="bottomNav" style="display:none;">
@@ -2884,6 +2635,13 @@
         </p>
 
 <div class="inventory-grid" style="margin-bottom: 1rem;">
+    <button type="button" class="inventory-btn" data-inventory="none" onclick="toggleInventory(this)"><span class="inventory-name">Без инвентаря</span></button>
+    <button type="button" class="inventory-btn" data-inventory="barbell" onclick="toggleInventory(this)"><span class="inventory-name">Штанга</span></button>
+    <button type="button" class="inventory-btn" data-inventory="bars" onclick="toggleInventory(this)"><span class="inventory-name">Брусья</span></button>
+    <button type="button" class="inventory-btn" data-inventory="bands" onclick="toggleInventory(this)"><span class="inventory-name">Фитнес-резинки</span></button>
+    <button type="button" class="inventory-btn" data-inventory="kettlebells" onclick="toggleInventory(this)"><span class="inventory-name">Гири</span></button>
+    <button type="button" class="inventory-btn" data-inventory="bench" onclick="toggleInventory(this)"><span class="inventory-name">Скамья</span></button>
+    <button type="button" class="inventory-btn" data-inventory="machines" onclick="toggleInventory(this)"><span class="inventory-name">Тренажёры</span></button>
     <button type="button" class="inventory-btn" data-inventory="dumbbells" onclick="toggleInventory(this)">
         <span class="inventory-name">Гантели</span>
     </button>
@@ -3617,40 +3375,6 @@
     </div>
 </div>
 
-    <!-- ===== МОДАЛКА: ПРАВИЛА ===== -->
-    <div id="rulesModal" class="modal-overlay" style="display:none;">
-        <div class="modal-content" style="max-width: 420px; width: 95%;">
-            <div class="modal-title">Правила</div>
-            <p class="modal-text">
-                Эти правила нужны для точного подсчета вашего прогресса, если будете придумывать свои результаты, то смысл приложения теряется...
-            </p>
-
-            <div style="text-align: left; margin-bottom: 1rem;">
-                <p class="section-title" style="margin-left: 0.5rem;">Я обещаю:</p>
-                <div class="rules-list">
-                    <label class="rule-item">
-                        <input type="checkbox" class="rule-checkbox" data-rule="1">
-                        <span>Буду честно создавать тренировку для себя</span>
-                    </label>
-                    <label class="rule-item">
-                        <input type="checkbox" class="rule-checkbox" data-rule="2">
-                        <span>Если не выполнил/а упражнение - буду его пропускать</span>
-                    </label>
-                    <label class="rule-item">
-                        <input type="checkbox" class="rule-checkbox" data-rule="3">
-                        <span>Буду честно ставить количество подходов и повторений</span>
-                    </label>
-                    <label class="rule-item">
-                        <input type="checkbox" class="rule-checkbox" data-rule="4">
-                        <span>Буду честно ставить время</span>
-                    </label>
-                </div>
-            </div>
-
-            <button class="btn btn-primary" id="rulesAcceptBtn">Принять</button>
-        </div>
-    </div>
-
 <!-- ===== PWA: БАННЕР УСТАНОВКИ ===== -->
 <div id="pwaInstallBanner" class="pwa-banner" style="display:none;">
     <div class="pwa-banner-content">
@@ -3796,6 +3520,8 @@
     <script src="exercises-catalog.js"></script>
     <script src="programs-data.js"></script>
     <script src="exercise-preload.js"></script>
+    <script src="first-run.js"></script>
+    <script src="auth-flow.js"></script>
     <script src="app.js"></script>
     <script src="personal-workout-exit.js"></script>
 
