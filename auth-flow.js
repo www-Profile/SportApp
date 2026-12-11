@@ -309,12 +309,12 @@ const AuthFlow = (() => {
             '',
             'Войти',
             () => show('login'),
-            () => field('loginPassword', 'Пароль', 'password', 'Введи свой пароль', 'current-password'),
-            login,
             () => {
-                button('Забыли пароль?', () => show('reset'));
                 showAddress(draft.email, () => show('login'));
-            }
+                field('loginPassword', 'Пароль', 'password', 'Введи свой пароль', 'current-password');
+            },
+            login,
+            () => button('Забыли пароль?', () => show('reset'))
         ],
         missing: [
             1,
