@@ -7,9 +7,9 @@ const AuthFlow = (() => {
     const back = document.getElementById('authBack');
     const submit = document.getElementById('authSubmit');
     const content = document.getElementById('authFields');
-    const network = 'Проверь подключение к интернету и попробуй снова.';
-    const failedMail = 'Не удалось отправить письмо. Попробуй ещё раз.';
-    const expired = 'Срок действия ссылки истёк. Запроси новое письмо.';
+    const network = 'Проверьте подключение к интернету и попробуйте снова.';
+    const failedMail = 'Не удалось отправить письмо. Попробуйте ещё раз.';
+    const expired = 'Срок действия ссылки истёк. Запросите новое письмо.';
     const draft = {};
     let screen,
         busy = false,
@@ -84,7 +84,7 @@ const AuthFlow = (() => {
         if (key === 'signupPassword' || key === 'newPassword') {
             input.onblur = () => {
                 if (input.value && !checks(input.value).every(Boolean))
-                    status.textContent = 'Используй минимум 8 символов, включая букву и цифру.';
+                    status.textContent = 'Используйте минимум 8 символов, включая букву и цифру.';
             };
         }
         input.oninput = () => {
@@ -136,7 +136,7 @@ const AuthFlow = (() => {
     function emailValue(key = 'email') {
         const value = (draft[key] || '').trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-            throw new Error('Введи корректный адрес электронной почты.');
+            throw new Error('Введите корректный адрес электронной почты.');
         }
         return (draft[key] = value);
     }
@@ -157,7 +157,7 @@ const AuthFlow = (() => {
         tick();
         timer = setInterval(tick, 300);
     }
-    function openMailbox(address, parent = content) {
+    function openMailbox(address, parent = content, label = 'Открыть почту') {
         const domain = (address || '').split('@').pop().toLowerCase();
         const inbox = {
             'gmail.com': 'https://mail.google.com/',
@@ -171,30 +171,45 @@ const AuthFlow = (() => {
             'hotmail.com': 'https://outlook.live.com/mail/',
             'icloud.com': 'https://www.icloud.com/mail/'
         };
-        if (inbox[domain]) {
-            const link = el('a', 'Открыть почту', parent);
+        if (Object.hasOwn(inbox, domain)) {
+            const link = el('a', label, parent);
             Object.assign(link, {
                 href: inbox[domain],
                 target: '_blank',
                 rel: 'noopener noreferrer',
                 className: 'auth-back'
             });
+        } else if (screen === 'verify') {
+            button(label, () => {
+                status.textContent = 'Откройте свой почтовый сервис и проверьте папки «Входящие» и «Спам».';
+            }, parent);
         }
     }
     function mailTools(address, change) {
-        const verifying = screen === 'verify';
-        if (!verifying) openMailbox(address);
+        openMailbox(address);
         const help = el('details');
         help.className = 'auth-mail-help';
         el('summary', 'Не пришло письмо?', help);
-        el('p', 'Проверь папку „Спам“.', help);
+        el('p', 'Проверьте папку „Спам“.', help);
         resend(help);
         button('Изменить электронную почту', change, help);
-        if (verifying) {
-            openMailbox(address, help);
-            button('Вернуться на экран входа', () => run(leaveVerification), help);
-            if (!mailRecord(auth.currentUser).sent) help.open = true;
-        }
+    }
+    function verificationTools(address) {
+        const row = el('div');
+        row.className = 'auth-verification-links';
+        const help = el('div');
+        help.id = 'authVerificationHelp';
+        help.hidden = true;
+        openMailbox(address, row);
+        const toggle = button('Не пришло письмо?', () => {
+            help.hidden = !help.hidden;
+            toggle.setAttribute('aria-expanded', String(!help.hidden));
+        }, row);
+        toggle.setAttribute('aria-controls', help.id);
+        toggle.setAttribute('aria-expanded', 'false');
+        openMailbox(address, help, 'Проверьте папку «Спам»');
+        resend(help);
+        button('Вернуться на экран входа', () => run(leaveVerification), help);
     }
     const registerLink = () => button('Уже есть аккаунт? Войти', () => show('login'));
     const loginLink = () => button('Нет аккаунта? Зарегистрироваться', () => show('name'));
@@ -213,18 +228,18 @@ const AuthFlow = (() => {
         name: [
             1,
             4,
-            'Как тебя зовут?',
+            'Как Вас зовут?',
             '',
             'Продолжить',
             () => showHero(),
-            () => field('name', 'Имя', 'text', 'Введи своё имя', 'nickname'),
+            () => field('name', 'Имя', 'text', 'Введите своё имя', 'nickname'),
             () => show('email'),
             registerLink
         ],
         email: [
             2,
             4,
-            'Укажи свою почту',
+            'Укажите свою почту',
             '',
             'Продолжить',
             () => show('name'),
@@ -239,12 +254,12 @@ const AuthFlow = (() => {
         password: [
             3,
             4,
-            'Создай пароль',
+            'Создайте пароль',
             '',
             'Создать аккаунт',
             () => show('email'),
             () => {
-                field('signupPassword', 'Пароль', 'password', 'Введи пароль', 'new-password');
+                field('signupPassword', 'Пароль', 'password', 'Введите пароль', 'new-password');
                 consent();
             },
             signup
@@ -263,19 +278,17 @@ const AuthFlow = (() => {
         verify: [
             4,
             4,
-            'Подтверди почту',
+            'Подтвердите почту',
             '',
             'Я подтвердил почту',
             changeMail,
             () => {
                 const user = auth.currentUser,
                     record = mailRecord(user);
-                const note = el('p');
-                if (record.sent) note.append('Перейди по ссылке из письма на ');
-                el('strong', record.target || user.email, note).style.overflowWrap = 'anywhere';
+                showAddress(record.target || user.email, changeMail);
             },
             checkVerified,
-            () => mailTools(mailRecord(auth.currentUser).target || auth.currentUser.email, changeMail)
+            () => verificationTools(mailRecord(auth.currentUser).target || auth.currentUser.email)
         ],
         change: [
             4,
@@ -287,7 +300,7 @@ const AuthFlow = (() => {
             () => {
                 emailInput('targetEmail');
                 if (draft.reauth)
-                    field('reauthPassword', 'Пароль', 'password', 'Введи свой пароль', 'current-password');
+                    field('reauthPassword', 'Пароль', 'password', 'Введите свой пароль', 'current-password');
             },
             changeEmail
         ],
@@ -308,13 +321,13 @@ const AuthFlow = (() => {
         loginPassword: [
             2,
             2,
-            'Введи пароль',
+            'Введите пароль',
             '',
             'Войти',
             () => show('login'),
             () => {
                 showAddress(draft.email, () => show('login'));
-                field('loginPassword', 'Пароль', 'password', 'Введи свой пароль', 'current-password');
+                field('loginPassword', 'Пароль', 'password', 'Введите свой пароль', 'current-password');
             },
             login,
             () => button('Забыли пароль?', () => show('reset'))
@@ -348,7 +361,7 @@ const AuthFlow = (() => {
         resetSent: [
             2,
             2,
-            'Проверь почту',
+            'Проверьте почту',
             'Если аккаунт существует, ссылка для смены пароля придёт на эту почту.',
             'Вернуться ко входу',
             () => show('reset'),
@@ -359,12 +372,12 @@ const AuthFlow = (() => {
         resetNew: [
             0,
             0,
-            'Создай новый пароль',
+            'Создайте новый пароль',
             '',
             'Сохранить пароль',
             null,
             () => {
-                field('newPassword', 'Новый пароль', 'password', 'Введи новый пароль', 'new-password');
+                field('newPassword', 'Новый пароль', 'password', 'Введите новый пароль', 'new-password');
             },
             async () => {
                 await auth.confirmPasswordReset(code, draft.newPassword);
@@ -386,7 +399,7 @@ const AuthFlow = (() => {
         linkError: [
             0,
             0,
-            'Проверь почту',
+            'Проверьте почту',
             '',
             'Отправить письмо повторно',
             null,
@@ -400,7 +413,7 @@ const AuthFlow = (() => {
                 else await linkLogin();
             }
         ],
-        retryLink: [0, 0, 'Проверь почту', network, 'Продолжить', null, null, handleLink],
+        retryLink: [0, 0, 'Проверьте почту', network, 'Продолжить', null, null, handleLink],
         retry: [
             0,
             0,
@@ -447,20 +460,20 @@ const AuthFlow = (() => {
         if (!error.code) return error.message || network;
         if (error.code === 'auth/network-request-failed' || error.code === 'unavailable') return network;
         if (['auth/expired-action-code', 'auth/invalid-action-code'].includes(error.code)) return expired;
-        if (error.code === 'auth/invalid-email') return 'Введи корректный адрес электронной почты.';
+        if (error.code === 'auth/invalid-email') return 'Введите корректный адрес электронной почты.';
         if (screen === 'loginPassword') {
             if (error.code === 'auth/too-many-requests')
-                return 'Слишком много попыток входа. Попробуй позже.';
+                return 'Слишком много попыток входа. Попробуйте позже.';
             if (
                 ['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password'].includes(
                     error.code
                 )
             )
-                return 'Неверная почта или пароль. Попробуй ещё раз.';
-            return 'Не удалось войти. Попробуй ещё раз.';
+                return 'Неверная почта или пароль. Попробуйте ещё раз.';
+            return 'Не удалось войти. Попробуйте ещё раз.';
         }
         if (['verify', 'reset', 'resetSent', 'change'].includes(screen)) return failedMail;
-        return 'Не удалось выполнить запрос. Попробуй ещё раз.';
+        return 'Не удалось выполнить запрос. Попробуйте ещё раз.';
     }
     async function run(fn) {
         if (busy) return;
@@ -539,7 +552,7 @@ const AuthFlow = (() => {
             show('login');
             return;
         }
-        if (!user.emailVerified) throw new Error('Почта ещё не подтверждена. Перейди по ссылке в письме.');
+        if (!user.emailVerified) throw new Error('Почта ещё не подтверждена. Перейдите по ссылке в письме.');
         await user.getIdToken(true);
         await persistSignup(user);
         localStorage.removeItem(mailKey(user));
@@ -562,7 +575,7 @@ const AuthFlow = (() => {
         } catch (error) {
             if (error.code !== 'auth/requires-recent-login') throw error;
             draft.reauth = true;
-            show('change', 'Введи пароль для подтверждения.');
+            show('change', 'Введите пароль для подтверждения.');
             return;
         }
         localStorage.setItem(
