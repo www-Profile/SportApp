@@ -157,7 +157,7 @@ const AuthFlow = (() => {
         tick();
         timer = setInterval(tick, 300);
     }
-    function openMailbox(address) {
+    function openMailbox(address, parent = content) {
         const domain = (address || '').split('@').pop().toLowerCase();
         const inbox = {
             'gmail.com': 'https://mail.google.com/',
@@ -172,7 +172,7 @@ const AuthFlow = (() => {
             'icloud.com': 'https://www.icloud.com/mail/'
         };
         if (inbox[domain]) {
-            const link = el('a', 'Открыть почту');
+            const link = el('a', 'Открыть почту', parent);
             Object.assign(link, {
                 href: inbox[domain],
                 target: '_blank',
@@ -182,14 +182,19 @@ const AuthFlow = (() => {
         }
     }
     function mailTools(address, change) {
-        openMailbox(address);
+        const verifying = screen === 'verify';
+        if (!verifying) openMailbox(address);
         const help = el('details');
         help.className = 'auth-mail-help';
         el('summary', 'Не пришло письмо?', help);
         el('p', 'Проверь папку „Спам“.', help);
         resend(help);
         button('Изменить электронную почту', change, help);
-        if (screen === 'verify' && !mailRecord(auth.currentUser).sent) help.open = true;
+        if (verifying) {
+            openMailbox(address, help);
+            button('Вернуться на экран входа', () => run(leaveVerification), help);
+            if (!mailRecord(auth.currentUser).sent) help.open = true;
+        }
     }
     const registerLink = () => button('Уже есть аккаунт? Войти', () => show('login'));
     const loginLink = () => button('Нет аккаунта? Зарегистрироваться', () => show('name'));
@@ -265,14 +270,12 @@ const AuthFlow = (() => {
             () => {
                 const user = auth.currentUser,
                     record = mailRecord(user);
-                showAddress(record.target || user.email);
-                if (record.sent) el('p', 'Для подтверждения перейди по ссылке в письме.');
+                const note = el('p');
+                if (record.sent) note.append('Перейди по ссылке из письма на ');
+                el('strong', record.target || user.email, note).style.overflowWrap = 'anywhere';
             },
             checkVerified,
-            () => {
-                mailTools(mailRecord(auth.currentUser).target || auth.currentUser.email, changeMail);
-                button('Вернуться на экран входа', () => run(leaveVerification));
-            }
+            () => mailTools(mailRecord(auth.currentUser).target || auth.currentUser.email, changeMail)
         ],
         change: [
             4,
@@ -688,3 +691,4 @@ function showLogin() {
 function showRegister() {
     AuthFlow.show('name');
 }
+
