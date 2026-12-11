@@ -8307,7 +8307,7 @@ body.theme-dark-mode #premiumSlideshow {
 
 /* Account pages share the application's theme and button styles. */
 .auth-flow {
-    height: auto; min-height: 100svh; justify-content: center;
+    height: auto; min-height: 100svh; justify-content: flex-start;
     margin: auto; padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
 }
 .auth-flow header, .first-header { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -8328,9 +8328,6 @@ body.theme-dark-mode #premiumSlideshow {
 .auth-input-row button { min-width: 2.75rem; }
 .auth-flow .consent-row, #firstRun .consent-row { display: flex; align-items: flex-start; gap: .6rem; }
 .auth-flow .consent-row a { color: var(--accent); text-decoration: underline; }
-.password-requirements { list-style: none; padding: 0; color: var(--text-secondary); }
-.password-requirements li::before { content: '○ '; }
-.password-requirements li.met::before { content: '✓ '; color: var(--accent); }
 .auth-flow button:disabled, #firstRun button:disabled { opacity: .48; cursor: default; }
 #firstRun {
     width: min(94vw, 430px); max-height: 88dvh; overflow-y: auto; margin: auto; border: 0;
@@ -8357,3 +8354,11 @@ body.theme-dark-mode #firstRun { background: var(--bg-primary); color: #e2e8f0; 
 body.theme-dark-mode .first-choice { background: var(--bg-secondary); border-color: var(--border-color); }
 body.theme-dark-mode :is(#authForm, #firstRun) :is(p, dd, small) { color: #aab8ca; }
 .first-choice[aria-pressed=true], body.theme-dark-mode .first-choice[aria-pressed=true] { border-color: var(--accent); }
+
+.auth-flow { --auth-nav-color: var(--light-grey); }
+body.theme-dark-mode .auth-flow { --auth-nav-color: var(--bg-secondary); }
+.auth-flow #authBack, .auth-flow #authNumber { color: var(--auth-nav-color); }
+.auth-flow #authForm { margin-block: auto; }
+@media (min-width: 700px) {
+    .auth-flow { max-width: 460px; padding-top: clamp(2rem, 6vh, 4rem); }
+}

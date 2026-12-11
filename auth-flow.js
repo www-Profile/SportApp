@@ -52,7 +52,7 @@ const AuthFlow = (() => {
     function field(key, label, type, placeholder, autocomplete) {
         const wrap = el('label', '', content);
         wrap.className = 'auth-field';
-        el('span', label, wrap);
+        if (key !== 'name') el('span', label, wrap);
         const row = el('span', '', wrap);
         row.className = 'auth-input-row';
         const input = el('input', '', row);
@@ -64,7 +64,10 @@ const AuthFlow = (() => {
             value: draft[key] || '',
             className: 'form-input'
         });
-        if (key === 'name') input.maxLength = 30;
+        if (key === 'name') {
+            input.maxLength = 30;
+            input.setAttribute('aria-label', label);
+        }
         if (type === 'password') {
             const eye = button(
                 '◉',
@@ -79,18 +82,18 @@ const AuthFlow = (() => {
             eye.setAttribute('aria-label', 'Показать пароль');
             eye.innerHTML = '<i aria-hidden="true" class="fa-regular fa-eye"></i>';
         }
+        if (key === 'signupPassword' || key === 'newPassword') {
+            input.onblur = () => {
+                if (input.value && !checks(input.value).every(Boolean))
+                    status.textContent = 'Используй минимум 8 символов, включая букву и цифру.';
+            };
+        }
         input.oninput = () => {
             draft[key] = input.value;
             status.textContent = '';
             validate();
         };
         return input;
-    }
-    function requirements() {
-        const list = el('ul');
-        list.className = 'password-requirements';
-        for (const label of ['Не менее 8 символов', 'Хотя бы одна буква', 'Хотя бы одна цифра'])
-            el('li', label, list);
     }
     function consent() {
         const label = el('label');
@@ -121,9 +124,6 @@ const AuthFlow = (() => {
     function validate() {
         const password = screen === 'resetNew' ? draft.newPassword : draft.signupPassword;
         const passed = checks(password || '');
-        content
-            .querySelectorAll('.password-requirements li')
-            .forEach((li, i) => li.classList.toggle('met', passed[i]));
         let ok = true;
         if (screen === 'name') ok = Boolean(draft.name?.trim());
         if (screen === 'loginPassword') ok = Boolean(draft.loginPassword);
@@ -200,7 +200,7 @@ const AuthFlow = (() => {
             1,
             4,
             'Как тебя зовут?',
-            'Это имя будет отображаться в твоём профиле.',
+            '',
             'Продолжить',
             () => showHero(),
             () => field('name', 'Имя', 'text', 'Введи своё имя', 'nickname'),
@@ -231,7 +231,6 @@ const AuthFlow = (() => {
             () => show('email'),
             () => {
                 field('signupPassword', 'Пароль', 'password', 'Введи пароль', 'new-password');
-                requirements();
                 consent();
             },
             signup
@@ -365,7 +364,6 @@ const AuthFlow = (() => {
             null,
             () => {
                 field('newPassword', 'Новый пароль', 'password', 'Введи новый пароль', 'new-password');
-                requirements();
             },
             async () => {
                 await auth.confirmPasswordReset(code, draft.newPassword);
