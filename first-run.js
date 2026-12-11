@@ -6,37 +6,8 @@ const FirstRun = (() => {
     const profileRef = (uid) => db.collection('users').doc(uid);
     const stamp = () => firebase.firestore.FieldValue.serverTimestamp();
     const modal = document.getElementById('firstRun');
-    const card = document.getElementById('profileReminder');
-    const options = {
-        none: 'Без инвентаря',
-        dumbbells: 'Гантели',
-        barbell: 'Штанга',
-        pullup: 'Турник',
-        bars: 'Брусья',
-        bands: 'Фитнес-резинки',
-        kettlebells: 'Гири',
-        bench: 'Скамья',
-        machines: 'Тренажёры'
-    };
-    const rules = [
-        [
-            'Следи за самочувствием',
-            'При боли, головокружении или ухудшении самочувствия прекрати тренировку.'
-        ],
-        ['Тренируйся правильно', 'Соблюдай технику упражнений и выбирай подходящую нагрузку.'],
-        ['Не забывай о разминке', 'Подготавливай организм перед физической нагрузкой.'],
-        ['Давай себе отдых', 'Не перегружай организм и уделяй внимание восстановлению.'],
-        [
-            'Учитывай своё здоровье',
-            'SportApp не заменяет медицинскую консультацию. При наличии противопоказаний проконсультируйся со специалистом.'
-        ],
-        ['Уважай других', 'Не оскорбляй пользователей и соблюдай правила сообщества.']
-    ];
-    let session,
-        editing = false,
-        dismissed = false,
-        busy = false,
-        route;
+    const options = { none: 'Без инвентаря', dumbbells: 'Гантели', mat: 'Коврик', pullup: 'Турник' };
+    let session, route, busy = false;
     const owns = (s) => s && s === session && s.uid === firebase.auth().currentUser?.uid;
     const element = (parent, tag, text, cls) => {
         const node = document.createElement(tag);
@@ -46,7 +17,6 @@ const FirstRun = (() => {
         return node;
     };
     const bodyDraftKey = (uid) => 'sportapp.bodyDraft.' + uid;
-    let draftTimer;
     function savedDraft(uid) {
         try {
             return JSON.parse(sessionStorage.getItem(bodyDraftKey(uid))) || {};
@@ -73,18 +43,6 @@ const FirstRun = (() => {
             sessionStorage.removeItem(key);
         }
     }
-    function queueDraft(key, value) {
-        const active = session;
-        const draft = savedDraft(active.uid);
-        draft.date = new Date().toISOString();
-        draft.params = { ...draft.params, [key]: value };
-        sessionStorage.setItem(bodyDraftKey(active.uid), JSON.stringify(draft));
-        clearTimeout(draftTimer);
-        draftTimer = setTimeout(() => flushDraft(active).catch(console.warn), 400);
-    }
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden && owns(session)) flushDraft(session).catch(console.warn);
-    });
     async function register(user, name) {
         await db.runTransaction(async (tx) => {
             const doc = await tx.get(ref(user.uid));
@@ -94,13 +52,22 @@ const FirstRun = (() => {
     function close() {
         session = null;
         route = null;
-        editing = false;
-        dismissed = false;
         busy = false;
-        card.hidden = true;
         if (modal.open) modal.close();
     }
+    let versionFilterInstalled = false;
+    function installVersionFilter() {
+        if (versionFilterInstalled) return;
+        versionFilterInstalled = true;
+        const key = 'sportapp.initialVersion';
+        if (!localStorage.getItem(key)) localStorage.setItem(key, CHANGELOG.CURRENT_VERSION);
+        const canShow = CHANGELOG.canShow;
+        CHANGELOG.canShow = function () {
+            return localStorage.getItem(key) !== this.CURRENT_VERSION && canShow.call(this);
+        };
+    }
     async function prepare(user, fullLogin) {
+        installVersionFilter();
         const uid = user.uid;
         const data = await db.runTransaction(async (tx) => {
             const [privateDoc, publicDoc] = await Promise.all([tx.get(ref(uid)), tx.get(profileRef(uid))]);
@@ -130,11 +97,6 @@ const FirstRun = (() => {
         const returning =
             data.state.stage === 'done' || (data.state.stage === 'rules' && !data.state.signupName);
         data.returnGreeting = fullLogin && returning;
-        if (data.returnGreeting) {
-            const workouts = await getUserWorkoutsFromFirestore(uid, { force: true });
-            if (!workouts.success) throw new Error(workouts.error);
-            data.count = workouts.data.filter(countsAsWorkout).length;
-        }
         const snap = await db.collection('measurements').where('userId', '==', uid).get({ source: 'server' });
         data.params = latestParameters(snap.docs.map((doc) => doc.data()));
         if (firebase.auth().currentUser?.uid === uid) {
@@ -146,7 +108,7 @@ const FirstRun = (() => {
     function latestParameters(history) {
         const params = {};
         const newest = [...history].sort((a, b) => String(b.date).localeCompare(String(a.date)));
-        for (const key of ['age', 'height', 'weight']) {
+        for (const key of ['height', 'weight', 'chest', 'waist', 'hips', 'arm']) {
             const found = newest.find((m) => typeof m[key] === 'number');
             if (found) params[key] = found[key];
         }
@@ -163,6 +125,7 @@ const FirstRun = (() => {
             if (!profile || state?.stage !== 'done' || state.rulesVersion !== VERSION || !state.acceptedAt)
                 return false;
             if (firebase.auth().currentUser?.uid !== user.uid) return false;
+            installVersionFilter();
             session = { uid: user.uid, profile, state, name: profile.displayName, params: {}, offline: true };
             return true;
         } catch {
@@ -172,27 +135,23 @@ const FirstRun = (() => {
     function refreshProfile(uid, profile) {
         if (!owns(session) || session.uid !== uid) return;
         Object.assign(session.profile, profile);
-        if (route === 'done') reminder();
     }
     function refreshMeasurements(uid, list) {
         if (!owns(session) || session.uid !== uid) return;
         session.params = latestParameters(list);
-        if (route === 'done') reminder();
     }
     function resolvedRoute() {
         const s = session;
         if (s.returnGreeting) return 'returning';
         if (s.state.stage !== 'done' && s.state.stage !== 'rules') return s.state.stage;
         if (s.state.rulesVersion === VERSION && s.state.stage === 'done') return 'done';
-        if (s.state.rulesVersion && !s.readUpdate) return 'updated';
         return 'rules';
     }
     function render() {
         if (!owns(session)) return;
-        route = editing ? session.editStage : resolvedRoute();
+        route = resolvedRoute();
         if (route === 'done') {
             if (modal.open) modal.close();
-            reminder();
             if (!session.entered) {
                 session.entered = true;
                 afterAccountGate();
@@ -201,15 +160,21 @@ const FirstRun = (() => {
         }
         if (route === 'tutorial') {
             if (modal.open) modal.close();
-            if (!tutorialActive) restartTutorial();
+            if (!tutorialActive) {
+                // Step one can display while the feed and its images are loading.
+                const intro = tutorialSteps[0];
+                const prepareFeed = intro.action;
+                intro.action = () => {
+                    intro.action = prepareFeed;
+                    Promise.resolve().then(prepareFeed).catch(console.warn);
+                };
+                restartTutorial();
+            }
             return;
         }
         modal.replaceChildren();
-        const header = element(modal, 'div', '', 'first-header');
-        element(header, 'b', 'SportApp');
-        const step = ['gender', 'inventory', 'body'].indexOf(route) + 1;
+        const step = ['gender', 'inventory'].indexOf(route) + 1;
         if (step) {
-            element(header, 'span', step + '/3');
             const bars = element(modal, 'div', '', 'step-dots');
             for (let i = 0; i < 3; i++) element(bars, 'span', '', 'step-dot' + (i < step ? ' active' : ''));
         }
@@ -220,39 +185,31 @@ const FirstRun = (() => {
         const body = element(modal, 'div', '', 'first-fields');
         const status = element(modal, 'p', '', 'first-status');
         status.setAttribute('role', 'alert');
-        const actions = element(modal, 'div', '', 'first-actions');
+        const actions = element(modal, 'div', '', step ? 'modal-buttons' : 'first-actions');
         function action(label, fn, secondary = false, parent = actions) {
             const b = element(parent, 'button', label, secondary ? 'btn btn-secondary' : 'btn btn-primary');
             b.type = 'button';
             b.onclick = () => operate(fn);
             return b;
         }
-        function x(fn) {
-            const b = action('×', fn, true, header);
-            b.className = 'first-dismiss';
-            b.setAttribute('aria-label', 'Закрыть');
-        }
         if (route === 'welcome') {
             title.textContent = 'Добро пожаловать, ' + session.name + '!';
-            desc.textContent = 'Твой путь к лучшей версии себя начинается здесь.';
-            element(body, 'p', 'Давай познакомимся с SportApp и настроим приложение под тебя.');
+            desc.textContent = 'Ваш путь к лучшей версии себя начинается здесь.';
+            element(body, 'p', 'Настройте SportApp под себя.');
             action('Начнём', () => move('offer'));
         } else if (route === 'offer') {
-            title.textContent = 'Сделаем SportApp твоим';
+            title.textContent = 'Настроим Ваш профиль?';
             desc.textContent =
-                'Расскажи немного о себе, чтобы приложение могло лучше подбирать тренировки и отслеживать твой прогресс.';
+                'Расскажите немного о себе, чтобы приложение могло лучше подбирать тренировки и отслеживать Ваш прогресс.';
             element(body, 'small', 'Около 1 минуты');
             action('Настроить профиль', () => move('gender'));
-            const skip = () => move('learn', { skippedProfile: true });
+            const skip = () => move('body', { skippedProfile: true });
             action('Не сейчас', skip, true);
-            x(skip);
         } else if (step) {
-            const previous = ['offer', 'gender', 'inventory'][step - 1];
-            const next = ['inventory', 'body', 'learn'][step - 1];
             const values = {};
-            let read = () => ({});
             if (route === 'gender') {
-                title.textContent = 'Укажи свой пол';
+                values.gender = session.profile.gender || 'male';
+                title.textContent = 'Укажите свой пол';
                 desc.textContent = 'Это поможет персонализировать рекомендации.';
                 const grid = element(body, 'div', '', 'first-choices');
                 for (const [value, name, img] of [
@@ -264,7 +221,7 @@ const FirstRun = (() => {
                     image.src = 'images/' + img + '.png';
                     image.alt = '';
                     element(b, 'span', name);
-                    b.setAttribute('aria-pressed', String(session.profile.gender === value));
+                    b.setAttribute('aria-pressed', String(values.gender === value));
                     b.onclick = () => {
                         values.gender = value;
                         grid.querySelectorAll('button').forEach((item) =>
@@ -273,8 +230,8 @@ const FirstRun = (() => {
                     };
                 }
             } else if (route === 'inventory') {
-                title.textContent = 'Какой инвентарь у тебя есть?';
-                desc.textContent = 'Выбери всё, что можешь использовать во время тренировок.';
+                title.textContent = 'Какой инвентарь у Вас есть?';
+                desc.textContent = 'Выберите всё, что можете использовать во время тренировок.';
                 const selected = new Set(session.profile.inventory || []);
                 const grid = element(body, 'div', '', 'first-choices');
                 const count = element(body, 'small');
@@ -299,55 +256,43 @@ const FirstRun = (() => {
                     };
                 }
                 refresh();
-            } else {
-                title.textContent = 'Твои параметры';
-                desc.textContent = 'Добавь информацию о себе, чтобы отслеживать изменения и прогресс.';
-                for (const [key, label, hint, unit, min, max, increment] of [
-                    ['age', 'Возраст', 'Укажи возраст', 'лет', 1, 120, 1],
-                    ['height', 'Рост', 'Укажи рост', 'см', 100, 250, 0.1],
-                    ['weight', 'Вес', 'Укажи вес', 'кг', 20, 500, 0.1]
-                ]) {
-                    const wrap = element(body, 'label', '', 'auth-field');
-                    element(wrap, 'span', label);
-                    const row = element(wrap, 'span', '', 'auth-input-row');
-                    const input = element(row, 'input', '', 'form-input');
-                    Object.assign(input, {
-                        type: 'number',
-                        name: key,
-                        min,
-                        max,
-                        step: increment,
-                        placeholder: hint,
-                        value: session.params[key] ?? ''
-                    });
-                    input.oninput = () => {
-                        input.dataset.changed = 'true';
-                        if (input.validity.valid && input.value !== '') queueDraft(key, input.valueAsNumber);
-                    };
-                    element(row, 'span', unit);
-                }
-                element(body, 'small', 'Эти данные не отображаются публично.');
-                read = (strict) => {
-                    const params = {};
-                    for (const input of body.querySelectorAll('input')) {
-                        if (!input.validity.valid && strict) {
-                            input.reportValidity();
-                            throw new Error('Проверь введённое значение.');
-                        }
-                        if (input.dataset.changed && input.validity.valid && input.value !== '')
-                            params[input.name] = input.valueAsNumber;
-                    }
-                    return params;
-                };
             }
-            const nav = (to, skip = false, strict = false) =>
-                move(to, skip ? { ['skipped_' + route]: true } : {}, values, read(strict));
-            action(step === 3 ? 'Сохранить и продолжить' : 'Продолжить', () => nav(next, false, true));
-            action('Пропустить', () => nav(next, true), true);
-            const goBack = action('←', () => nav(previous), true, header);
-            goBack.setAttribute('aria-label', 'Назад');
-            goBack.className = 'first-back';
-            x(() => nav('learn', true));
+            const next = step === 1 ? 'inventory' : 'body';
+            action('Пропустить', () => move(next), true);
+            const proceed = action('Продолжить', () => move(next, {}, values));
+            proceed.disabled = step === 1 && !values.gender;
+        } else if (route === 'body') {
+            title.textContent = 'Заполните параметры тела';
+            desc.textContent = 'Вы можете добавить замеры для отслеживания прогресса.';
+            action('Заполнить параметры', () => {
+                const original = document.querySelector('#addMeasurementModal .modal-content');
+                const form = original.cloneNode(true);
+                form.querySelector('.modal-title').id = 'firstTitle';
+                form.querySelector('.modal-text').textContent = 'Вы можете заполнить часть полей.';
+                const inputs = [...form.querySelectorAll('input')];
+                for (const input of inputs) {
+                    input.name = input.id.slice('measure'.length).toLowerCase();
+                    input.removeAttribute('id');
+                    input.value = '';
+                }
+                const [skip, save] = form.querySelectorAll('button');
+                skip.removeAttribute('onclick');
+                save.removeAttribute('onclick');
+                skip.textContent = 'Пропустить';
+                skip.onclick = () => operate(() => move('learn'));
+                save.onclick = () => operate(() => {
+                    const params = {};
+                    for (const input of inputs) {
+                        if (!input.reportValidity()) return;
+                        if (input.value !== '') params[input.name] = input.valueAsNumber;
+                    }
+                    return move('learn', {}, {}, params);
+                });
+                modal.replaceChildren(...form.childNodes, status);
+                inputs[0].focus();
+
+            });
+            action('Пропустить', () => move('learn'), true);
         } else if (route === 'learn') {
             title.textContent = 'Познакомимся со SportApp?';
             desc.textContent =
@@ -356,68 +301,27 @@ const FirstRun = (() => {
             action('Пройти обучение', () => move('tutorial'));
             const skip = () => move('rules', { skippedTutorial: true });
             action('Начать самостоятельно', skip, true);
-            x(skip);
         } else if (route === 'returning') {
-            const then = session.prior?.toMillis?.() ?? Date.parse(session.prior);
-            const days = Number.isFinite(then) ? Math.floor((Date.now() - then) / 86400000) : 0;
-            const [heading, line] =
-                days < 1
-                    ? ['С возвращением, ' + session.name + '!', 'Продолжим двигаться к твоим целям.']
-                    : days < 4
-                      ? ['Рады снова видеть тебя!', 'Готов к новым достижениям?']
-                      : days < 8
-                        ? ['Давно не виделись!', 'Отличный день, чтобы вернуться к тренировкам.']
-                        : days <= 30
-                          ? [session.name + ', с возвращением!', 'Продолжим с того места, где остановились.']
-                          : ['Как давно мы не виделись!', 'Начать снова никогда не поздно.'];
-            title.textContent = heading;
-            desc.textContent = line;
-            element(body, 'p', 'Твой опыт: ' + (session.profile.totalXp ?? 0) + ' XP');
-            element(body, 'p', 'Тренировок: ' + session.count);
-            const finish = () => {
-                session.returnGreeting = false;
-                render();
-            };
-            action('Продолжить', finish);
-            x(finish);
-        } else if (route === 'updated') {
-            title.textContent = 'Мы обновили правила';
-            desc.textContent =
-                'Правила использования SportApp изменились. Пожалуйста, ознакомься с новой версией, чтобы продолжить пользоваться приложением.';
-            action('Ознакомиться с правилами', () => {
-                session.readUpdate = true;
-                render();
-            });
-            action('Выйти из аккаунта', () => firebase.auth().signOut(), true);
+            title.textContent = 'С возвращением!';
+            desc.textContent = 'Хотите пройти обучение?';
+            action('Пройти обучение', () => move('tutorial'));
+            action('Пропустить', () => move('rules'), true);
         } else {
-            title.textContent = 'Тренируйся безопасно';
-            desc.textContent = 'Перед началом использования SportApp ознакомься с важными правилами.';
-            const list = element(body, 'dl');
-            for (const [name, text] of rules) {
-                element(list, 'dt', name);
-                element(list, 'dd', text);
-            }
-            const label = element(body, 'label', '', 'consent-row');
-            const check = element(label, 'input');
-            check.type = 'checkbox';
-            const updated = Boolean(session.state.rulesVersion);
-            element(
-                label,
-                'span',
-                updated
-                    ? 'Я ознакомился с обновлёнными правилами и принимаю их.'
-                    : 'Я ознакомился с правилами SportApp и принимаю их.'
-            );
-            const accept = action(updated ? 'Принять и продолжить' : 'Продолжить', () => {
-                if (check.checked) return move('done', { rulesVersion: VERSION, acceptedAt: stamp() });
+            const template = document.getElementById('originalRules');
+            modal.replaceChildren(template.content.cloneNode(true), status);
+            const accept = modal.querySelector('#rulesAcceptBtn');
+            accept.onclick = () => operate(async () => {
+                if (modal.querySelector('.rule-checkbox:not(:checked)')) {
+                    showToast('⚠️ Примите все правила, чтобы продолжить');
+                    return;
+                }
+                await move('done', { rulesVersion: VERSION, acceptedAt: stamp() });
+                showToast('✅ Спасибо за честность! Приятных тренировок!');
             });
-            accept.disabled = true;
-            check.onchange = () => (accept.disabled = !check.checked);
-            action('Выйти из аккаунта', () => firebase.auth().signOut(), true);
         }
         if (!modal.open) modal.showModal();
         modal.scrollTop = 0;
-        title.focus({ preventScroll: true });
+        (modal.querySelector('.modal-title') || title).focus({ preventScroll: true });
     }
     async function operate(fn) {
         if (busy) return;
@@ -429,10 +333,10 @@ const FirstRun = (() => {
             await fn();
         } catch (e) {
             if (!owns(active)) return;
-            const error = modal.querySelector('.first-status') || card.querySelector('[role=status]');
+            const error = modal.querySelector('.first-status');
             if (error)
                 error.textContent = e.code
-                    ? 'Не удалось сохранить данные. Проверь подключение и попробуй снова.'
+                    ? 'Не удалось сохранить данные. Проверьте подключение и попробуйте снова.'
                     : e.message;
         } finally {
             modal.inert = false;
@@ -445,14 +349,13 @@ const FirstRun = (() => {
         if (!owns(active)) return;
         const uid = active.uid,
             expected = active.state.stage;
-        clearTimeout(draftTimer);
         await flushDraft(active);
         const updated = await db.runTransaction(async (tx) => {
             const doc = await tx.get(ref(uid));
             const state = doc.data();
             if (!state || state.stage !== expected || state.rulesVersion !== active.state.rulesVersion)
                 return { state, matched: false };
-            const changes = editing ? {} : { stage: next, ...patch };
+            const changes = { stage: next, ...patch };
             if (Object.keys(changes).length) tx.set(doc.ref, changes, { merge: true });
             if (Object.keys(profile).length) tx.update(profileRef(uid), profile);
             if (Object.keys(params).length) {
@@ -470,6 +373,7 @@ const FirstRun = (() => {
             return { state: { ...state, ...changes }, matched: true };
         });
         if (!owns(active)) return;
+        active.returnGreeting = false;
         active.state = updated.state;
         if (updated.matched) {
             Object.assign(active.profile, profile);
@@ -481,51 +385,7 @@ const FirstRun = (() => {
             }
             if (Object.keys(params).length) loadBodyMeasurements();
         }
-        if (editing) {
-            if (['learn', 'offer'].includes(next) || !updated.matched) editing = false;
-            else active.editStage = next;
-        }
         render();
-    }
-    function reminder() {
-        const s = session;
-        const flags = [
-            !!s.profile.gender,
-            !!s.profile.inventory?.length,
-            ...['age', 'height', 'weight'].map((k) => Number.isFinite(s.params[k]))
-        ];
-        const percent = flags.filter(Boolean).length * 20;
-        card.hidden = s.offline || dismissed || s.state.reminderHidden === true || percent === 100;
-        if (card.hidden) return;
-        card.replaceChildren();
-        element(card, 'h3', 'Настрой свой профиль');
-        element(card, 'p', 'Заполненность профиля: ' + percent + '%');
-        for (const [name, complete] of [
-            ['Пол', flags[0]],
-            ['Спортивный инвентарь', flags[1]],
-            ['Параметры тела', flags.slice(2).every(Boolean)]
-        ]) {
-            element(card, 'span', (complete ? '✓ ' : '○ ') + name);
-        }
-        const start = element(card, 'button', 'Продолжить настройку', 'btn btn-primary');
-        start.onclick = () => {
-            editing = true;
-            s.editStage = !flags[0] ? 'gender' : !flags[1] ? 'inventory' : 'body';
-            render();
-        };
-        element(card, 'button', 'Не сейчас', 'auth-back').onclick = () => {
-            dismissed = true;
-            card.hidden = true;
-        };
-        const hide = element(card, 'button', '×', 'first-dismiss');
-        hide.setAttribute('aria-label', 'Скрыть навсегда');
-        element(card, 'p', '', 'first-status').setAttribute('role', 'status');
-        hide.onclick = () =>
-            operate(async () => {
-                await ref(s.uid).update({ reminderHidden: true });
-                s.state.reminderHidden = true;
-                reminder();
-            });
     }
     modal.addEventListener('cancel', (e) => e.preventDefault());
     async function finishTutorial(early) {
@@ -548,6 +408,7 @@ const FirstRun = (() => {
         close,
         finishTutorial,
         options,
+
         get ready() {
             return owns(session);
         },
