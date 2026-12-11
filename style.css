@@ -8393,3 +8393,14 @@ body.theme-dark-mode .auth-address { background: var(--bg-secondary); }
     inset-inline-end: .25rem;
     min-height: 2.75rem;
 }
+
+.auth-verification-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+}
+.auth-verification-links .auth-back { padding-inline: .15rem; }
+#authVerificationHelp:not([hidden]) { display: grid; justify-items: center; }
+.auth-verification-links .auth-back, #authVerificationHelp .auth-back { color: var(--accent); }
+.auth-address strong { overflow-wrap: anywhere; }
