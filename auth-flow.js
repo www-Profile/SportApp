@@ -52,7 +52,6 @@ const AuthFlow = (() => {
     function field(key, label, type, placeholder, autocomplete) {
         const wrap = el('label', '', content);
         wrap.className = 'auth-field';
-        if (key !== 'name') el('span', label, wrap);
         const row = el('span', '', wrap);
         row.className = 'auth-input-row';
         const input = el('input', '', row);
@@ -64,10 +63,8 @@ const AuthFlow = (() => {
             value: draft[key] || '',
             className: 'form-input'
         });
-        if (key === 'name') {
-            input.maxLength = 30;
-            input.setAttribute('aria-label', label);
-        }
+        input.setAttribute('aria-label', label);
+        if (key === 'name') input.maxLength = 30;
         if (type === 'password') {
             const eye = button(
                 '◉',
@@ -76,10 +73,12 @@ const AuthFlow = (() => {
                     input.type = hide ? 'password' : 'text';
                     eye.setAttribute('aria-label', hide ? 'Показать пароль' : 'Скрыть пароль');
                     eye.setAttribute('aria-pressed', String(!hide));
+                    eye.firstElementChild.className = hide ? 'fa-regular fa-eye' : 'fa-regular fa-eye-slash';
                 },
                 row
             );
             eye.setAttribute('aria-label', 'Показать пароль');
+            eye.setAttribute('aria-pressed', 'false');
             eye.innerHTML = '<i aria-hidden="true" class="fa-regular fa-eye"></i>';
         }
         if (key === 'signupPassword' || key === 'newPassword') {
@@ -141,14 +140,14 @@ const AuthFlow = (() => {
         }
         return (draft[key] = value);
     }
-    function resend() {
+    function resend(parent) {
         const btn = button('Отправить письмо повторно', () =>
             run(async () => {
                 if (deadline() + 60000 > Date.now()) return;
                 if (screen === 'resetSent') await resetEmail();
                 else await sendVerification(true);
                 status.textContent = 'Письмо отправлено повторно.';
-            })
+            }), parent
         );
         function tick() {
             const seconds = Math.max(0, Math.ceil((deadline() + 60000 - Date.now()) / 1000));
@@ -184,9 +183,13 @@ const AuthFlow = (() => {
     }
     function mailTools(address, change) {
         openMailbox(address);
-        el('p', 'Не пришло письмо? Проверь папку „Спам“.');
-        resend();
-        button('Изменить электронную почту', change);
+        const help = el('details');
+        help.className = 'auth-mail-help';
+        el('summary', 'Не пришло письмо?', help);
+        el('p', 'Проверь папку „Спам“.', help);
+        resend(help);
+        button('Изменить электронную почту', change, help);
+        if (screen === 'verify' && !mailRecord(auth.currentUser).sent) help.open = true;
     }
     const registerLink = () => button('Уже есть аккаунт? Войти', () => show('login'));
     const loginLink = () => button('Нет аккаунта? Зарегистрироваться', () => show('name'));
@@ -195,6 +198,12 @@ const AuthFlow = (() => {
         draft.targetEmail ??= mailRecord(auth.currentUser).target || auth.currentUser.email;
         show('change');
     };
+    function showAddress(address, edit) {
+        const row = el('div');
+        row.className = 'auth-address';
+        el('strong', address, row);
+        if (edit) button('Изменить', edit, row);
+    }
     const pages = {
         name: [
             1,
@@ -211,7 +220,7 @@ const AuthFlow = (() => {
             2,
             4,
             'Укажи свою почту',
-            'Она понадобится для входа в аккаунт и восстановления пароля.',
+            '',
             'Продолжить',
             () => show('name'),
             emailInput,
@@ -226,7 +235,7 @@ const AuthFlow = (() => {
             3,
             4,
             'Создай пароль',
-            'Придумай надёжный пароль для защиты своего аккаунта.',
+            '',
             'Создать аккаунт',
             () => show('email'),
             () => {
@@ -239,10 +248,10 @@ const AuthFlow = (() => {
             2,
             4,
             'Аккаунт уже существует',
-            'С этой электронной почтой уже связан аккаунт SportApp. Войди в него или используй другую почту.',
+            '',
             'Войти в аккаунт',
             () => show('email'),
-            null,
+            () => showAddress(draft.email),
             () => show('login'),
             () => button('Использовать другую почту', () => show('email'))
         ],
@@ -256,9 +265,8 @@ const AuthFlow = (() => {
             () => {
                 const user = auth.currentUser,
                     record = mailRecord(user);
-                if (record.sent) el('p', 'Мы отправили письмо со ссылкой для подтверждения на адрес:');
-                el('strong', record.target || user.email);
-                if (record.sent) el('p', 'Перейди по ссылке в письме, чтобы завершить регистрацию.');
+                showAddress(record.target || user.email);
+                if (record.sent) el('p', 'Для подтверждения перейди по ссылке в письме.');
             },
             checkVerified,
             () => {
@@ -284,7 +292,7 @@ const AuthFlow = (() => {
             1,
             2,
             'С возвращением!',
-            'Введи электронную почту, чтобы войти в свой аккаунт.',
+            '',
             'Продолжить',
             () => showHero(),
             emailInput,
@@ -298,13 +306,11 @@ const AuthFlow = (() => {
             2,
             2,
             'Введи пароль',
-            'Войди в свой аккаунт SportApp.',
+            '',
             'Войти',
             () => show('login'),
             () => {
-                el('span', 'Электронная почта');
-                el('strong', draft.email);
-                button('Изменить', () => show('login'));
+                showAddress(draft.email, () => show('login'));
                 field('loginPassword', 'Пароль', 'password', 'Введи свой пароль', 'current-password');
                 button('Забыли пароль?', () => show('reset'));
             },
@@ -314,10 +320,10 @@ const AuthFlow = (() => {
             1,
             2,
             'Аккаунт не найден',
-            'Аккаунт с этой электронной почтой не найден. Создай новый аккаунт или проверь правильность адреса.',
+            '',
             'Создать аккаунт',
             () => show('login'),
-            null,
+            () => showAddress(draft.email),
             () => show('name'),
             () => button('Изменить почту', () => show('login'))
         ],
@@ -325,7 +331,7 @@ const AuthFlow = (() => {
             1,
             2,
             'Забыли пароль?',
-            'Укажи электронную почту своего аккаунта. Мы отправим ссылку для создания нового пароля.',
+            'Отправим ссылку для смены пароля.',
             'Отправить письмо',
             backLogin,
             emailInput,
@@ -340,26 +346,18 @@ const AuthFlow = (() => {
             2,
             2,
             'Проверь почту',
-            'Если аккаунт с этой почтой существует, мы отправили ссылку для восстановления пароля на адрес:',
+            'Если аккаунт существует, ссылка для смены пароля придёт на эту почту.',
             'Вернуться ко входу',
             () => show('reset'),
-            () => {
-                el('strong', draft.email);
-                el('p', 'Перейди по ссылке в письме и создай новый пароль.');
-                openMailbox(draft.email);
-            },
+            () => showAddress(draft.email),
             backLogin,
-            () => {
-                el('p', 'Не пришло письмо? Проверь папку „Спам“.');
-                resend();
-                button('Изменить электронную почту', () => show('reset'));
-            }
+            () => mailTools(draft.email, () => show('reset'))
         ],
         resetNew: [
             0,
             0,
             'Создай новый пароль',
-            'Придумай новый пароль для своего аккаунта.',
+            '',
             'Сохранить пароль',
             null,
             () => {
@@ -376,7 +374,7 @@ const AuthFlow = (() => {
             0,
             0,
             'Пароль изменён',
-            'Теперь ты можешь войти в свой аккаунт с новым паролем.',
+            '',
             'Войти в аккаунт',
             null,
             null,

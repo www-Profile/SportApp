@@ -115,7 +115,7 @@ def signup(p, email):
     click(p, "Создать аккаунт")
     title(p, "Подтверди почту")
     expect(
-        p.get_by_text("Мы отправили письмо со ссылкой для подтверждения на адрес:")
+        p.get_by_text("Для подтверждения перейди по ссылке в письме.")
     ).to_be_visible()
     click(p, "Я подтвердил почту")
     expect(p.locator("#authStatus")).to_contain_text("Почта ещё не подтверждена")
@@ -337,6 +337,7 @@ def run_extra():
         unverified = p.evaluate("firebase.auth().currentUser.getIdToken()")
         uid = p.evaluate("firebase.auth().currentUser.uid")
         denied("users/" + uid, unverified)
+        p.locator(".auth-mail-help summary").click()
         click(p, "Изменить электронную почту")
         p.locator("[name=targetEmail]").fill("changed@example.com")
         click(p, "Отправить письмо")
@@ -524,7 +525,7 @@ def test_errors():
         expect(p.locator("#authStatus")).to_have_text(
             "Не удалось отправить письмо. Попробуй ещё раз."
         )
-        assert "Мы отправили" not in p.locator("#authForm").inner_text()
+        assert "Для подтверждения перейди" not in p.locator("#authForm").inner_text()
         assert sum("accounts:signUp?" in u for u in recorded) == 1
         p.unroute(blocked)
         click(p, "Отправить письмо повторно")

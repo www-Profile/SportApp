@@ -8362,3 +8362,34 @@ body.theme-dark-mode .auth-flow { --auth-nav-color: var(--bg-secondary); }
 @media (min-width: 700px) {
     .auth-flow { max-width: 460px; padding-top: clamp(2rem, 6vh, 4rem); }
 }
+
+#authProgress:empty { display: none; }
+.auth-address {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .65rem .9rem;
+    border-radius: .75rem;
+    background: var(--light);
+    text-align: left;
+}
+body.theme-dark-mode .auth-address { background: var(--bg-secondary); }
+.auth-address strong { min-width: 0; }
+.auth-mail-help { text-align: center; }
+.auth-mail-help summary { cursor: pointer; color: inherit; padding: .65rem; }
+.auth-mail-help[open] > button { display: block; margin-inline: auto; }
+#authFooter { gap: .25rem; }
+#authForm #authStatus:not(:empty) {
+    padding-inline-start: .75rem;
+    border-inline-start: 2px solid currentColor;
+    text-align: start;
+    line-height: 1.4;
+}
+.auth-input-row:has(input[autocomplete$="-password"]) { position: relative; }
+.auth-input-row input[autocomplete$="-password"] { padding-inline-end: 3rem; }
+.auth-input-row:has(input[autocomplete$="-password"]) button {
+    position: absolute;
+    inset-inline-end: .25rem;
+    min-height: 2.75rem;
+}
