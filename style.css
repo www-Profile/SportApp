@@ -8371,7 +8371,7 @@ body.theme-dark-mode .auth-flow { --auth-nav-color: var(--bg-secondary); }
     gap: .75rem;
     padding: .65rem .9rem;
     border-radius: .75rem;
-    background: var(--light);
+    background: var(--light-grey);
     text-align: left;
 }
 body.theme-dark-mode .auth-address { background: var(--bg-secondary); }
