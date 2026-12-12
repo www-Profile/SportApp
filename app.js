@@ -7614,12 +7614,14 @@ async function renderFriendsInProfile() {
     if (searchBtn) {
         searchBtn.onclick = async () => {
             const query = searchInput.value.trim();
-            resultsDiv.innerHTML = '';
+            const request = resultsDiv._friendSearch = {};
             if (!query) {
                 resultsDiv.innerHTML = '<p style="color:var(--slate);font-size:0.9rem;text-align:center;padding:1rem;">Введите имя для поиска</p>';
                 return;
             }
-            const result = await searchUsers(query);
+            resultsDiv.innerHTML = '<p role="status" style="color:var(--slate);font-size:0.9rem;text-align:center;padding:1rem;">Загрузка пользователей...</p>';
+            const result = await searchUsers(query).catch(() => ({ success: false }));
+            if (resultsDiv._friendSearch !== request) return;
             if (!result.success) { 
                 resultsDiv.innerHTML = '<p style="color:var(--slate);font-size:0.9rem;text-align:center;padding:1rem;">Ошибка поиска</p>'; 
                 return; 
@@ -7654,9 +7656,12 @@ async function renderFriendsInProfile() {
         };
         
         if (searchInput) {
-            searchInput.addEventListener('keypress', (e) => { 
-                if (e.key === 'Enter') searchBtn.click(); 
-            });
+            searchInput.onkeydown = e => {
+                if (e.key === 'Enter' && !e.isComposing && !e.repeat) {
+                    e.preventDefault();
+                    searchBtn.click();
+                }
+            };
         }
     }
 
