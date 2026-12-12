@@ -50,6 +50,8 @@ const FirstRun = (() => {
         });
     }
     function close() {
+        previewMode = false;
+        originalSession = null;
         session = null;
         route = null;
         busy = false;
@@ -92,7 +94,7 @@ if (!publicDoc.exists)
         premium: false
     });
             tx.set(profileRef(uid), updates, { merge: true });
-            return { uid, profile, state, name, prior: profile.lastSeenAt, params: {} };
+            return { uid, profile: { ...profile, ...updates }, state, name, prior: profile.lastSeenAt, params: {} };
         });
         if (firebase.auth().currentUser?.uid !== uid) return;
         Cache.clearProfile(uid);
@@ -799,7 +801,7 @@ window.sportAppPreview = {
     },
 
     show(stage) {
-        if (!session) return;
+        if (!owns(session) || busy || tutorialActive) return;
 
         if (!previewMode) {
             originalSession = session;
@@ -814,6 +816,7 @@ window.sportAppPreview = {
             previewMode = true;
         }
 
+        session.returningFinished = false;
         session.returnGreeting = stage === 'returning';
         session.state.stage = stage;
         render();
@@ -827,6 +830,7 @@ window.sportAppPreview = {
         previewMode = false;
 
         if (modal.open) modal.close();
+        if (owns(session)) render();
     }
 };
     return {
