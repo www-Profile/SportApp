@@ -66,6 +66,8 @@ const exercisePhotos = (() => {
         ...Array.from(pilatesByName.values()).flat(),
         ...Array.from(crossfitByName.values()).flat(),
         ...MORNING_EXERCISES.flatMap(exercise => exercise.images),
+        ...Array.from(photosByName.values()).flat(2).filter(path =>
+            /^images\/exercises\/(Timed|MensStrength\/ArmsStyle|WomensHappiness(?:Redo)?|SportAppShared)\//.test(path)),
     "images/exercises/Stretching/butterfly-1.webp",
     "images/exercises/Stretching/butterfly-2.webp",
     "images/exercises/Stretching/butterflydb-1.webp",
@@ -648,47 +650,65 @@ const exercisePhotos = (() => {
         async gallery(exercise, timed, completedSets, betweenSets = false) {
             await index();
             const paths = sources(exercise);
-            if (timed && !betweenSets && /^images\/exercises\/legs\/squats-u-steny(?:-gluboko)?-1\.webp$/.test(paths[0] || '')) {
-                return paths.filter(path => path.endsWith('-2.webp')).slice(0, 1);
-            }
-            if (exercise?.category === 'Кроссфит' && timed && !betweenSets && paths.length === 3 &&
-                (paths[0].endsWith('/plank-arm-reach-1.webp') || paths[0].endsWith('/plank-s-raiseom-nogi-pilates-v3-1.webp'))) {
-                return [paths[1 + (Number(completedSets) || 0) % 2]];
-            }
-            if (paths[0]?.includes('-pilates-v3-')) {
-                if (!timed || betweenSets) return paths;
-                if (paths.length === 3) return [paths[Number(completedSets) % 2 ? 2 : 0]];
-                return paths.slice(-1);
-            }
             if (!timed) {
                 if (paths.length === 3 && /^images\/exercises\/legs\/(rumynskaya|stanovaya)-tyaga-dumbbell-3\.png$/.test(paths[2])) {
                     return [...paths, paths[1]];
                 }
                 return paths;
             }
-            const stretch = stretchFor(exercise);
-            if (stretch && paths.length && paths.every(path => stretch.images.includes(path))) {
-                if (betweenSets) return paths;
-                const holds = (stretch.holdFrameIndices || [stretch.images.length - 1])
-                    .map(i => stretch.images[i]).filter(path => paths.includes(path));
-                if (holds.length) {
-                    const set = Math.max(0, Math.trunc(Number(completedSets) || 0));
-                    return [holds[set % holds.length]];
-                }
-            }
-            const sides = sideFrames(exercise);
-            if (betweenSets) {
-                return [...paths, ...sides.filter(path => !paths.includes(path))];
-            }
-            const hold = TIMED_EXERCISE_HOLD_FRAMES.get(exerciseNameKey(exercise?.name));
-            if (available.has(hold)) return [hold];
-            if (!sides.length && paths.length && exerciseHoldSeconds(exercise)) {
-                return [paths[paths.length - 1]];
-            }
-            const poses = sides.length ? sides : [...new Set(paths)];
-            if (!poses.length) return [];
+            if (!paths.length || isMovingInterval(exercise)) return paths;
+            const key = exerciseNameKey(exercise.name);
             const set = Math.max(0, Math.trunc(Number(completedSets) || 0));
-            return [poses[set % poses.length]];
+            const pick = frames => frames[set % frames.length];
+            const unique = [...new Set(paths)];
+            if (unique.length === 1 && unique[0].endsWith('/plank-na-vytyanutyh-rukah-2.png')) {
+                const setup = unique[0].replace('-2.png', '-1.png');
+                if (available.has(setup)) unique.unshift(setup);
+            }
+            let preview = unique;
+            let hold = unique.at(-1);
+            const indices = exercise.holdFrameIndices || stretchFor(exercise)?.holdFrameIndices;
+            const sides = sideFrames(exercise);
+            if (indices?.length && indices.every(i => paths[i])) {
+                const end = pick(indices);
+                hold = paths[end];
+                if (indices.length > 1) {
+                    const start = indices.length * 2 === paths.length ? end - 1 : 0;
+                    preview = [...new Set([...paths.slice(Math.max(start, 0), end)
+                        .filter((_, i) => !indices.includes(i + Math.max(start, 0))), hold])];
+                }
+            } else if (/squats-u-steny/.test(paths[0])) {
+                hold = paths.find(p => p.endsWith('-2.webp')) || hold;
+            } else if (/plank-one-arm-pilates-v3/.test(paths[0]) && paths.length === 3) {
+                hold = pick([paths[0], paths[2]]);
+                preview = [paths[1], hold];
+            } else if (/планка с подъемом (ног|рук)/.test(key) && !/правую|левую/.test(key) && unique.length === 3) {
+                hold = pick(unique.slice(1));
+                preview = [unique[0], hold];
+            } else if (sides.length === 2) {
+                hold = pick(sides);
+                preview = key === 'боковая планка' && set % 2
+                    ? ['images/exercises/Abs/side-plank-na-levuyu-1.png', hold].filter(p => available.has(p))
+                    : [...new Set([unique[0], hold])];
+            } else if (key.startsWith('боковая планка с подъемом ноги')) {
+                hold = pick(unique);
+                const left = key.includes('левую') || (unique.length > 1 && set % 2);
+                const base = left ? 'images/exercises/Abs/side-plank-na-levuyu-2.png' : 'images/exercises/Abs/side-plank-na-pravuyu-2.png';
+                preview = available.has(base) ? [base, hold] : [hold];
+            } else if (key === 'растяжка в позе голубя') {
+                hold = pick(unique);
+                preview = [hold];
+            } else if (/^вис на турнике/.test(key)) {
+                hold = unique[0];
+            } else {
+                const preferred = TIMED_EXERCISE_HOLD_FRAMES.get(key);
+                if (paths.includes(preferred)) hold = preferred;
+            }
+            // Some stretches have only two final poses and no neutral frame.
+            if (betweenSets && preview.length === 1 && unique.length === 2) {
+                preview = [hold, ...unique.filter(p => p !== hold)];
+            }
+            return betweenSets ? preview : [hold];
         },
         async startup(custom = [], includeCatalog = true) {
             await index();
@@ -709,3 +729,26 @@ const exercisePhotos = (() => {
         }
     };
 })();
+
+// A timed exercise can be in preview even when no sets have been completed.
+function isMovingInterval(exercise) {
+    return /^(разминка:|бег |ходьба |шаги |скакалка|боковые наклоны в висе)|кошка-корова/.test(normalizedCatalogName(exercise?.name));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const render = renderExerciseGallery;
+    renderExerciseGallery = function (ex, id, sets = 0, timed = isTimeBased(ex?.reps), rest = false) {
+        const session = id === 'sessionExerciseGallery';
+        const task = id === 'taskExerciseGallery';
+        const running = session ? isExerciseTimerRunning : task && !!taskExerciseTimerInterval;
+        const preview = timed && (rest || !running || isMovingInterval(ex));
+        return render(ex, id, sets, timed, preview);
+    };
+    // Daily tasks start their timer separately from the workout timer.
+    const button = document.getElementById('taskFinishBtn');
+    if (button) new MutationObserver(() => {
+        if (taskSessionData?.isActive && taskSessionData.isSeconds) {
+            renderExerciseGallery(taskSessionData.exercise || taskSessionData.task, 'taskExerciseGallery', 0, true);
+        }
+    }).observe(button, { childList: true });
+}, { once: true });
