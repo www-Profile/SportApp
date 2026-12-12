@@ -335,6 +335,7 @@
 </button>
 
 <div class="session-timer-wrapper">
+    <button type="button" id="sessionSound" aria-label="Громкость звука"><i class="fa-solid fa-volume-high"></i></button>
     <div class="session-timer" id="sessionTimer">00:00</div>
     <button class="session-pause-btn" id="sessionPauseBtn" title="Пауза">
         <i class="fa-solid fa-pause"></i>
@@ -1699,6 +1700,11 @@
     <div class="section-body">
         <div class="settings-block">
 
+            <button type="button" class="settings-item" id="profileSound">
+                <span class="settings-icon"><i class="fa-solid fa-volume-high"></i></span>
+                <span class="settings-info"><span class="settings-title">Звуки</span><span class="settings-desc" id="soundSummary"></span></span>
+                <span class="settings-action"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
             <div class="settings-item" id="notificationsSettingsItem" style="display:none;" onclick="onEnableNotificationsClick()">
     <div class="settings-icon"><i class="fa-solid fa-bell"></i></div>
     <div class="settings-info">
@@ -3590,7 +3596,31 @@
     })();
     </script>
     <script src="personal-workout-exit.js"></script>
-    <script src="workout-audio.js"></script>
+    <style>
+    #profileSound {width:calc(100% - 2rem);font:inherit;text-align:left;background:transparent;border:0;cursor:pointer}
+    #profileSound .settings-info span {display:block}
+    #sessionSound,#soundPanel button:not(.btn) {border:0;background:transparent;color:var(--accent);cursor:pointer;font:inherit}
+    #sessionSound {position:absolute;right:calc(100% + 6px);width:36px;height:36px;font-size:1rem}
+    #soundPanel {z-index:100000}
+    #soundPanel .modal-content {max-width:410px;max-height:88dvh}
+    .sound-row {display:grid;grid-template-columns:36px 1fr auto;align-items:center;text-align:left;font-size:.92rem;margin:10px 0;color:var(--dark)}
+    .sound-row button {width:36px;height:36px;padding:0}
+    .sound-row output {font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+    .sound-row input {grid-column:1/-1;width:100%;height:28px;accent-color:var(--accent);cursor:pointer;margin:0}
+    #soundReset {padding:10px;margin-bottom:8px}
+    #soundDone {width:100%}
+    #soundPanel.sound-quick :is(.sound-row:not(:first-child),#soundReset,.modal-text) {display:none}
+    </style>
+    <div class="modal-overlay" id="soundPanel" style="display:none" role="dialog" aria-modal="true" aria-labelledby="soundTitle">
+        <div class="modal-content">
+            <h2 class="modal-title" id="soundTitle">Звуки</h2>
+            <p class="modal-text">Настройте громкость звуков в приложении. Нажмите на динамик, чтобы выключить или вернуть звук.</p>
+            <div id="soundRows"></div>
+            <button type="button" id="soundReset">Восстановить по умолчанию</button>
+            <button type="button" id="soundDone" class="btn btn-primary">Готово</button>
+        </div>
+    </div>
+    <script src="workout-audio.js?v=volume1"></script>
     <script src="exercise-info.js"></script>
     <script src="push-notifications.js"></script>
 
