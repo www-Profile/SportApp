@@ -222,15 +222,14 @@ $('notificationsStatus').textContent =
             case 'premium': return handlePremiumClick();
             case 'version': return openVersionChangelog();
             case 'challenge': {
-                const c=Challenges.list.find(x=>x.id===r.ref);
-                if(c && c.status==='pending' && Challenges._getMe(c)?.accepted===null) {
-                    Challenges._incomingQueue=Challenges._incomingQueue.filter(x=>x.id!==c.id);
-                    if(Challenges._currentIncoming && Challenges._currentIncoming.id!==c.id)
-                        Challenges._incomingQueue.unshift(Challenges._currentIncoming);
-                    Challenges._currentIncoming=c;
+                const data=a.challenges.get(r.ref);
+                const c=data ? {...data,id:r.ref} : Challenges.list.find(x=>x.id===r.ref);
+                const me=c?.participants?.find(p=>p.id===a.uid);
+                if(c?.status==='pending' && me?.accepted===null)
                     return Challenges._showIncomingModal(c);
-                }
-                if(c) return Challenges.openDetail(c.id);
+                if(!c || !me || me.accepted===false || c.status==='cancelled')
+                    return showToast('Приглашение больше не действует');
+                return Challenges.openDetail(c.id);
             }
             default: window.navigateTo('profile'); TabManager.profile('friends');
         }
@@ -295,9 +294,9 @@ $('notificationsStatus').textContent =
         if(r.kind==='challenge') {
             const c=a.challenges.get(r.ref);
             const me=c?.participants?.find(p=>p.id===a.uid);
-            if(c && me?.accepted===null && c.status==='pending')
+            if(c && me?.accepted===null && c.status==='pending' && !Challenges._checkPendingTimeout(c))
                 button(el(box,'div','actions'),'btn btn-primary','Ответить на вызов',()=>openEntry(a,r));
-            else if(c) el(box,'small','',me?.accepted===false?'Вызов отклонён':c.status==='completed'?'Вызов завершён':me?.accepted?'Вызов принят':'Приглашение закрыто');
+            else if(c) el(box,'small','',me?.accepted===false?'Вызов отклонён':c.status==='cancelled'?'Приглашение закрыто':c.status==='completed'?'Вызов завершён':me?.accepted?'Вызов принят':'Приглашение закрыто');
         }
         if(!['request','train'].includes(r.kind)) return;
         const pending=r.kind==='request'?req?.status==='pending':invite && !invite.read && Date.now()-r.at<SESSION_MAX_AGE_MS;
