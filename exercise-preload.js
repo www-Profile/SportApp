@@ -648,6 +648,9 @@ const exercisePhotos = (() => {
         async gallery(exercise, timed, completedSets, betweenSets = false) {
             await index();
             const paths = sources(exercise);
+            if (timed && !betweenSets && /^images\/exercises\/legs\/squats-u-steny(?:-gluboko)?-1\.webp$/.test(paths[0] || '')) {
+                return paths.filter(path => path.endsWith('-2.webp')).slice(0, 1);
+            }
             if (exercise?.category === 'Кроссфит' && timed && !betweenSets && paths.length === 3 &&
                 (paths[0].endsWith('/plank-arm-reach-1.webp') || paths[0].endsWith('/plank-s-raiseom-nogi-pilates-v3-1.webp'))) {
                 return [paths[1 + (Number(completedSets) || 0) % 2]];
