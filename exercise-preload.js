@@ -61,6 +61,8 @@ const exercisePhotos = (() => {
 
     // Also works on static hosts that serve the Jekyll source without processing it.
     const bundled = [
+        "images/exercises/Chest/push-ups-ot-pola-chastichnye-1.png",
+        "images/exercises/Chest/push-ups-ot-pola-chastichnye-2.png",
         ...Array.from(cardioByName.values()).flatMap(exercise => exercise.images.filter(path =>
             path.startsWith('images/exercises/Cardio/') && path.endsWith('.webp'))),
         ...Array.from(pilatesByName.values()).flat(),
