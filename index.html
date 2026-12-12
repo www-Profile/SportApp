@@ -1788,7 +1788,7 @@
             </div>
 
             <button type="button" class="profile-app-version" id="profileAppVersion" onclick="openVersionChangelog()" aria-label="Открыть историю обновлений">
-                1.3.0
+                1.4.0
             </button>
         </div>
 
@@ -3558,7 +3558,16 @@
     <script>
     // История обновлений SportApp
     (() => {
-        const release = {
+        const releases = [{
+            version: '1.4.0',
+            date: '12 декабря 2026',
+            title: 'Ура! Теперь у каждого упражнения есть фотографии!',
+            changes: [
+                '🎉 <strong>Мы это сделали!</strong> Примерно 2–3 месяца мы готовили фотографии для SportApp. И вот наконец можно открыть любое упражнение и увидеть, как его выполнять!',
+                '📸 <strong>877 фотографий для 413 упражнений и их вариантов</strong> — у каждого есть минимум 2 кадра. Посмотрите, с какого положения начать и как двигаться дальше. Цветом выделены мышцы, которые работают во время упражнения.',
+                '🏆 <strong>3 823 карточки проверены</strong> — от утренней зарядки и ежедневных заданий до всех 10 ступеней ГТО для мужчин и женщин. Пустых галерей осталось ровно 0!'
+            ]
+        }, {
             version: '1.3.0',
             date: '12 декабря 2026',
             title: 'Обновление тренировок и авторизации',
@@ -3569,10 +3578,10 @@
                 '🔊 <strong>Звуковое сопровождение</strong> - обновлена система звуков во время тренировок. Улучшена синхронизация обратного отсчёта, исправлено воспроизведение звуков при паузе, пропуске упражнений и завершении тренировки.',
                 '📱 <strong>Активный экран</strong> - теперь на поддерживаемых устройствах экран автоматически остаётся включённым во время тренировок и отдыха между упражнениями.'
             ]
-        };
+        }];
         const log = window.CHANGELOG;
         if (!log) return;
-        if (!log.VERSIONS.some(v => v.version === release.version)) {
+        for (const release of releases) if (!log.VERSIONS.some(v => v.version === release.version)) {
             const index = log.VERSIONS.findIndex(v => v.version.localeCompare(release.version, 'en', {numeric:true}) < 0);
             log.VERSIONS.splice(index < 0 ? log.VERSIONS.length : index, 0, release);
         }
