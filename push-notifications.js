@@ -20,8 +20,10 @@
             }, {merge: true});
             FCM.token = token;
             FCM.messaging = messaging;
+            window.dispatchEvent(new CustomEvent('push-state',{detail:user.uid}));
             return true;
         } catch (error) {
+            window.dispatchEvent(new CustomEvent('push-state',{detail:null}));
             console.warn('SportApp: не удалось подключить push', error.code || error.name);
             return false;
         }
@@ -31,6 +33,7 @@
         this.messaging.onMessage(payload => {
             const title = payload.notification?.title || payload.data?.title || 'SportApp';
             const body = payload.notification?.body || payload.data?.body || '';
+            window.dispatchEvent(new CustomEvent('foreground-push',{detail:payload}));
             showToast('🔔 ' + title + (body ? ': ' + body : ''));
         });
         subscribed = true;
