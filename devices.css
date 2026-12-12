@@ -1,0 +1,17 @@
+#devicesSettings .settings-title,#devicesList .settings-title,#devicesList .settings-desc {white-space:normal;overflow-wrap:anywhere}
+#devicesPanel,#deviceConfirm {margin:auto;opacity:1;transform:none;border:1.5px solid var(--light-grey);max-height:90dvh}
+#devicesPanel[open],#deviceConfirm[open] {display:flex;flex-direction:column;animation:inbox-in .25s ease-out}
+:is(#devicesPanel,#deviceConfirm)::backdrop {background:rgba(0,0,0,.5)}
+body.theme-dark-mode :is(#devicesPanel,#deviceConfirm) {border-color:var(--border-color);box-shadow:var(--shadow-float-dark)}
+body.theme-dark-mode :is(#devicesPanel,#deviceConfirm)::backdrop {background:rgba(0,0,0,.7)}
+#devicesTitle:focus {outline:none}
+#devicesList {max-height:min(380px,48dvh);min-height:0;overscroll-behavior:contain}
+#devicesList .item-card-light {cursor:default;padding:.65rem;background:var(--white)}
+body.theme-dark-mode #devicesList .item-card-light {background:var(--bg-secondary);box-shadow:var(--shadow-card-dark)}
+#devicesList article+article {margin-top:.55rem}
+#devicesList .settings-desc {margin-top:.2rem}
+#devicesList .here {color:var(--accent);font-size:.72rem;font-weight:600}
+#devicesList button {width:auto;flex:none}
+#devicesPanel>button {margin-top:.6rem}
+#devicesPanel [hidden],#devicesStatus:empty {display:none}
+#devicesStatus {margin:.6rem 0 0}

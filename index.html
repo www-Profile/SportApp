@@ -33,6 +33,7 @@
     <!-- ★ Локальные стили — С ?v= для сброса кэша -->
     <link rel="stylesheet" href="style.css?v=auth-flow-1">
     <link rel="stylesheet" href="inbox.css?v=4">
+    <link rel="stylesheet" href="devices.css">
 </head>
 <body class="theme-red">
     <!-- ===== СТРАНИЦА: ТРЕНИРОВКИ ===== -->
@@ -1633,6 +1634,15 @@
                 <button class="settings-action"><i class="fa-solid fa-chevron-right"></i></button>
             </div>
 
+            <div class="settings-item" id="notificationsSettingsItem">
+    <div class="settings-icon"><i class="fa-solid fa-bell"></i></div>
+    <div class="settings-info">
+        <div class="settings-title">Уведомления</div>
+        <div class="settings-desc"><span id="notificationsStatus">Проверяем статус…</span> · <span id="inboxCount" aria-live="polite"></span></div>
+    </div>
+    <button aria-label="Открыть уведомления" class="settings-action"><i class="fa-solid fa-chevron-right"></i></button>
+</div>
+
             <div class="settings-item" onclick="openInventoryModal()">
                 <div class="settings-icon"><i class="fa-solid fa-dumbbell"></i></div>
                 <div class="settings-info">
@@ -1681,16 +1691,16 @@
                 <button class="settings-action"><i class="fa-solid fa-chevron-right"></i></button>
             </div>
 -->
-            <div class="settings-item" id="notificationsSettingsItem">
-    <div class="settings-icon"><i class="fa-solid fa-bell"></i></div>
-    <div class="settings-info">
-        <div class="settings-title">Уведомления</div>
-        <div class="settings-desc"><span id="notificationsStatus">Проверяем статус…</span> · <span id="inboxCount" aria-live="polite"></span></div>
-    </div>
-    <button aria-label="Открыть уведомления" class="settings-action"><i class="fa-solid fa-chevron-right"></i></button>
-</div>
+            <div class="settings-item" id="devicesSettings">
+                <div class="settings-icon"><i class="fa-solid fa-laptop"></i></div>
+                <div class="settings-info">
+                    <div class="settings-title">Управление активными устройствами</div>
+                    <div class="settings-desc" id="devicesCount">Устройства и сеансы входа</div>
+                </div>
+                <button class="settings-action" aria-label="Управление активными устройствами"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
 
-                        <div class="settings-item" onclick="openSupportModal()">
+            <div class="settings-item" onclick="openSupportModal()">
                 <div class="settings-icon"><i class="fa-solid fa-headset"></i></div>
                 <div class="settings-info">
                     <div class="settings-title">Связь с администрацией</div>
@@ -3634,6 +3644,23 @@
     </dialog>
     <script src="challenge-sync.js"></script>
     <script src="inbox.js?v=5"></script>
+    <dialog id="devicesPanel" class="modal-content" aria-labelledby="devicesTitle">
+        <h2 id="devicesTitle" class="modal-title" tabindex="-1" autofocus>Активные устройства</h2>
+        <p class="modal-text">Каждый браузер отображается отдельно. Устройство без сети выйдет из аккаунта при следующем подключении к SportApp.</p>
+        <section id="devicesList" class="scroll-wrapper-modal"></section>
+        <p id="devicesStatus" class="modal-text" role="status"></p>
+        <button id="devicesAll" class="btn btn-secondary" hidden>Выйти на других устройствах</button>
+        <button id="devicesClose" class="btn btn-primary">Закрыть</button>
+    </dialog>
+    <dialog id="deviceConfirm" class="modal-content" aria-labelledby="deviceQuestion">
+        <h2 class="modal-title" id="deviceQuestion">Завершить сеанс?</h2>
+        <p class="modal-text" id="deviceTarget"></p>
+        <div class="modal-buttons">
+            <button id="deviceCancel" autofocus class="btn btn-secondary">Отмена</button>
+            <button id="deviceEnd" class="btn btn-danger">Завершить</button>
+        </div>
+    </dialog>
+    <script src="devices.js"></script>
 
 <script>
 // =================== SERVICE WORKER ===================

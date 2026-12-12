@@ -7203,6 +7203,7 @@ async function logout() {
             }
 
             window._userPremium = false;
+            if (window.exitDeviceSession) return window.exitDeviceSession();
             firebase.auth().signOut();
         },
         'Выйти'
