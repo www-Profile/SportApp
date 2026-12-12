@@ -14,14 +14,11 @@
     }
     function status() {
         $('notificationsSettingsItem').style.display = 'flex';
-        $('notificationsStatus').textContent = !supported() ? 'Недоступны на этом устройстве'
-            : Notification.permission === 'denied' ? 'Выключены в браузере'
-            : Notification.permission !== 'granted' ? 'Выключены'
-            : connected && connected === auth.currentUser?.uid ? 'Включены' : 'Разрешены · подключить устройство';
-        $('enablePush').hidden = !supported() || Notification.permission==='denied' ||
-            (Notification.permission==='granted' && connected===auth.currentUser?.uid);
+$('notificationsStatus').textContent =
+    supported() && Notification.permission === 'granted'
+        ? 'Включены'
+        : 'Выключены';
     }
-    $('enablePush').onclick=e=>{e.stopPropagation();window.onEnableNotificationsClick();};
     window.updateNotificationsSettingsItem = status;
     window.onEnableNotificationsClick = async () => {
         if (!supported()) return showToast('На iPhone откройте SportApp с экрана «Домой». В других браузерах проверьте поддержку push.');
@@ -278,7 +275,7 @@
         const header=el(main,'span','entry-head');
         el(header,'i','symbol fa-solid fa-'+icon).setAttribute('aria-hidden','true');
         const meta=el(header,'span','entry-meta');
-        el(meta,'strong','',title);
+        el(meta,'span','settings-title',title);
         const sent=new Date(r.at);
         el(meta,'time','',sent.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})).dateTime=sent.toISOString();
         el(main,'span','entry-body',text(r.body));

@@ -1686,7 +1686,6 @@
     <div class="settings-info">
         <div class="settings-title">Уведомления</div>
         <div class="settings-desc"><span id="notificationsStatus">Проверяем статус…</span> · <span id="inboxCount" aria-live="polite"></span></div>
-        <button type="button" id="enablePush" hidden>Включить push</button>
     </div>
     <button aria-label="Открыть уведомления" class="settings-action"><i class="fa-solid fa-chevron-right"></i></button>
 </div>
@@ -2222,8 +2221,9 @@
     <div class="modal-content" style="max-width:440px; width:95%; max-height:88vh; display:flex; flex-direction:column;">
 
         <div class="modal-title">История вызовов</div>
+        <div class="modal-text" style="margin-bottom: 0rem;">Нажмите на карточку вызова, чтобы узнать дополнительную информацию.</div>
 
-        <div id="challengeHistoryCount" class="modal-text">
+        <div id="challengeHistoryCount" class="modal-text-left">
             Всего вызовов: 0
         </div>
 

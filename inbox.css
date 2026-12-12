@@ -13,14 +13,15 @@ body.theme-dark-mode :is(#inbox,#inboxConfirm) {color:var(--light);border-color:
 body.theme-dark-mode :is(#inbox,#inboxConfirm)::backdrop {background:rgba(0,0,0,.7)}
 @keyframes inbox-in {from {opacity:0;transform:translateY(24px) scale(.97)}}
 #inboxStatus:empty {display:none}
-#inboxList {min-height:0;max-height:min(380px,52dvh);overscroll-behavior:contain;text-align:left;scroll-behavior:auto}
+#inboxList {min-height:0;max-height:min(380px,52dvh);overscroll-behavior:contain;text-align:left;border: 1.5px solid var(--light-grey);scroll-behavior:auto}
+body.theme-dark-mode #inboxList {border: 1.5px solid var(--border-color);}
 #inboxList h3,#inboxList time,#inboxList small,#inboxList>p {font-size:.8rem;color:var(--slate)}
-body.theme-dark-mode #inboxList :is(h3,time,small,p) {color:var(--text-primary)}
-#inboxList h3 {margin:.5rem .25rem;font-weight:600}
+#inboxList h3 {margin:.5rem .25rem;font-size: 1rem;font-weight: 700;color: var(--dark);}
+body.theme-dark-mode #inboxList h3 {color: var(--text-primary);}
 #inboxList h3:first-child {margin-top:0}
 #inboxList>p {text-align:center;padding:1.5rem 0}
-#inboxList article {background:var(--white);border-radius:12px;padding:.65rem;touch-action:pan-y}
-body.theme-dark-mode #inboxList article {background:var(--bg-secondary)}
+#inboxList article {background:var(--white);border-radius:12px;padding:.65rem;border: 1.5px solid var(--light-grey);touch-action:pan-y}
+body.theme-dark-mode #inboxList article {border: 1.5px solid var(--border-color);background:var(--bg-secondary)}
 #inboxList article+article {margin-top:.5rem}
 #inboxList .unseen {box-shadow:inset 3px 0 var(--accent)}
 #inboxList .symbol {display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:10px;font-size:.9rem;color:var(--accent);background:var(--accent-light)}
@@ -29,7 +30,8 @@ body.theme-dark-mode #inboxList .symbol {background:var(--accent-dark)}
 #inboxList .entry-head {display:flex;align-items:center;gap:.6rem}
 #inboxList .entry-meta {display:flex;flex-direction:column;min-width:0}
 #inboxList .entry-meta time {font-size:.7rem}
-#inboxList .entry-body {display:block;margin-top:.5rem;font-size:.8rem}
+#inboxList .entry-body {display:block;margin-top:.5rem;font-size:.8rem;color:var(--slate)}
+body.theme-dark-mode #inboxList .entry-body {color:var(--slate)}
 #inboxList small {display:block;margin-top:.4rem}
 #inboxList .actions {display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap}
 #inboxList .actions button {flex:1}

@@ -65,4 +65,15 @@
         FCM._inited = false;
         if (user && Notification.permission === 'granted') FCM.autoInit();
     });
+    async function autoEnablePush() {
+    if (!firebase.auth().currentUser) return;
+
+    if (Notification.permission === 'default') {
+        await FCM.requestPermission();
+    }
+}
+
+document.addEventListener('click', autoEnablePush, {
+    once: true
+});
 })();
