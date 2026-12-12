@@ -25,8 +25,25 @@
     #musclesHintModal th{font-weight:400;width:43%}
     #musclesHintModal td{text-align:right;font-weight:600}
     #musclesHintModal tr+tr>*{border-top:1px solid #8883}
-    #musclesHintModal .ei-step{display:flex;gap:10px;align-items:baseline}
-    #musclesHintModal .ei-step b{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:8px;min-width:26px;text-align:center;padding:50px 0}
+    #musclesHintModal .ei-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 10px;
+}
+
+#musclesHintModal .ei-step b {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 8px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
     #musclesHintModal .ei-close{width:100%;margin-top:16px}
     `;
     document.head.append(style);
