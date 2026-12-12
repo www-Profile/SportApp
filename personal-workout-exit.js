@@ -52,3 +52,53 @@ document.getElementById('personalExitSave').onclick = () => leavePersonalWorkout
 
 
 })();
+
+// Keep the screen awake only while a workout or daily task is visible.
+(() => {
+    if (!navigator.wakeLock?.request) return;
+    const workout = document.getElementById('page-training-session');
+    const task = document.getElementById('page-task-session');
+    const pause = document.getElementById('sessionPauseOverlay');
+    let lock = null;
+    let requesting = false;
+    let hidden = false;
+    function wanted() {
+        return !hidden && document.visibilityState === 'visible' &&
+            (task?.classList.contains('page-active') ||
+             (workout?.classList.contains('page-active') && !pause?.classList.contains('visible')));
+    }
+
+    async function sync() {
+        if (!wanted()) {
+            const previous = lock;
+            lock = null;
+            if (previous && !previous.released) await previous.release().catch(() => {});
+            return;
+        }
+        if (requesting || (lock && !lock.released)) return;
+        requesting = true;
+        try {
+            const current = await navigator.wakeLock.request('screen');
+            lock = current;
+            current.addEventListener('release', () => {
+                if (lock === current) lock = null;
+            }, { once: true });
+            if (!wanted()) void sync();
+        } catch {
+            // Low power mode or browser policy can deny the request.
+        } finally {
+            requesting = false;
+        }
+    }
+
+    const observer = new MutationObserver(sync);
+    for (const element of [workout, task, pause]) {
+        if (element) observer.observe(element, { attributeFilter: ['class'] });
+    }
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pagehide', () => { hidden = true; sync(); });
+    window.addEventListener('pageshow', () => { hidden = false; sync(); });
+    window.addEventListener('focus', sync);
+    document.addEventListener('click', sync, { passive: true });
+    sync();
+})();
