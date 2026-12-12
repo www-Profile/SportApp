@@ -1788,7 +1788,7 @@
             </div>
 
             <button type="button" class="profile-app-version" id="profileAppVersion" onclick="openVersionChangelog()" aria-label="Открыть историю обновлений">
-                1.2.1
+                1.3.0
             </button>
         </div>
 
@@ -3555,6 +3555,31 @@
     <script src="first-run.js"></script>
     <script src="auth-flow.js"></script>
     <script src="app.js"></script>
+    <script>
+    // История обновлений SportApp
+    (() => {
+        const release = {
+            version: '1.3.0',
+            date: '12 декабря 2026',
+            title: 'Обновление тренировок и авторизации',
+            changes: [
+                '🔐 <strong>Регистрация и вход</strong> - обновлены дизайн и логика регистрации и входа в аккаунт. Добавлено пошаговое заполнение данных, улучшена система подтверждения электронной почты и восстановления пароля. Теперь после регистрации пользователям предлагается настроить профиль, выбрать доступный инвентарь, заполнить параметры тела и пройти обучение. Для существующих пользователей добавлено персональное приветствие со статистикой.',
+                '💪 <strong>Информация об упражнениях</strong> - полностью переработано окно информации об упражнениях. Проработано более 400 вариантов упражнений. Теперь доступны уровень сложности, задействованные группы мышц, необходимый инвентарь, пошаговая техника выполнения, правильное дыхание, частые ошибки и рекомендации по усложнению упражнений.',
+                '⏱️ <strong>Умный таймер</strong> - улучшена демонстрация упражнений до начала и во время выполнения. Добавлена автоматическая смена сторон между подходами и предварительная демонстрация следующего подхода.',
+                '🔊 <strong>Звуковое сопровождение</strong> - обновлена система звуков во время тренировок. Улучшена синхронизация обратного отсчёта, исправлено воспроизведение звуков при паузе, пропуске упражнений и завершении тренировки.',
+                '📱 <strong>Активный экран</strong> - теперь на поддерживаемых устройствах экран автоматически остаётся включённым во время тренировок и отдыха между упражнениями.'
+            ]
+        };
+        const log = window.CHANGELOG;
+        if (!log) return;
+        if (!log.VERSIONS.some(v => v.version === release.version)) {
+            const index = log.VERSIONS.findIndex(v => v.version.localeCompare(release.version, 'en', {numeric:true}) < 0);
+            log.VERSIONS.splice(index < 0 ? log.VERSIONS.length : index, 0, release);
+        }
+        log.CURRENT_VERSION = log.VERSIONS[0].version;
+        document.getElementById('profileAppVersion').textContent = log.CURRENT_VERSION;
+    })();
+    </script>
     <script src="personal-workout-exit.js"></script>
     <script src="workout-audio.js"></script>
     <script src="exercise-info.js"></script>
