@@ -11,6 +11,7 @@ const PRECACHE_URLS = [
     './style.css',
     './app.js',
     './workout-audio.js',
+    './exercise-info.js',
     './push-notifications.js',
     './sounds/3-2-1.mp3',
     './sounds/timer-finisf.mp3',
