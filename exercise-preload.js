@@ -43,6 +43,49 @@ const exercisePhotos = (() => {
         }
     }
     visit(exercisesData);
+    // Additional names used by the catalog, older saved workouts and daily tasks.
+    const extraFrames = new Map([
+        ['Отжимания с коленей', ['images/exercises/Arms/push-ups-kneeling-1.png', 'images/exercises/Arms/push-ups-kneeling-2.png']],
+        ['Отжимания с узкой постановкой рук', ['images/exercises/Arms/push-ups-close-grip-1.png', 'images/exercises/Arms/push-ups-close-grip-2.png']],
+        ['Отжимания на одной руке', ['images/exercises/Arms/push-ups-one-arm-negativnye-1.png', 'images/exercises/Arms/push-ups-one-arm-negativnye-2.png', 'images/exercises/Arms/push-ups-one-arm-negativnye-3.png', 'images/exercises/Arms/push-ups-one-arm-negativnye-4.png']],
+        ['Подъём ног лёжа', ['images/exercises/Abs/raise-pryamyh-nog-lying-1.png', 'images/exercises/Abs/raise-pryamyh-nog-lying-2.png']],
+        ['Твист сидя', ['images/exercises/Abs/russkiy-twist-1.png', 'images/exercises/Abs/russkiy-twist-2.png']],
+        ['Книжка (складывание)', ['images/exercises/SportAppShared/tuck-1.webp', 'images/exercises/SportAppShared/tuck-2.webp']],
+        ['Отжимания на одной руке на правую руку', ['images/exercises/Arms/push-ups-one-arm-negativnye-1.png', 'images/exercises/Arms/push-ups-one-arm-negativnye-2.png']],
+        ['Отжимания на одной руке на левую руку', ['images/exercises/Arms/push-ups-one-arm-negativnye-3.png', 'images/exercises/Arms/push-ups-one-arm-negativnye-4.png']],
+        ['Степ-ап (шаги на платформу)', ['images/exercises/SportAppShared/step-1.webp', 'images/exercises/SportAppShared/step-2.webp', 'images/exercises/SportAppShared/step-3.webp']],
+        ['Звезда (прыжки с разведением рук и ног)', ['images/exercises/FullBody/jumping-jacks-1.webp', 'images/exercises/FullBody/jumping-jacks-2.webp']],
+        ['Наклоны головы с сопротивлением', ['images/exercises/Stretching/neckresist-1.webp', 'images/exercises/Stretching/neckresist-2.webp']],
+        ['Наклоны туловища', ['images/exercises/Abs/razminka-bends-tulovishcha-1.png', 'images/exercises/Abs/razminka-bends-tulovishcha-2.png']],
+        ['Приседания', ['images/exercises/FullBody/squat-bodyweight-1.webp', 'images/exercises/FullBody/squat-bodyweight-2.webp']],
+        ['Мостик с подъемом ноги на правую ногу', ['images/exercises/Pilates/bridge-s-raiseom-nogi-pilates-v3-1.webp', 'images/exercises/Pilates/bridge-s-raiseom-nogi-pilates-v3-3.webp']],
+        ['Мостик с подъемом ноги на левую ногу', ['images/exercises/Pilates/bridge-s-raiseom-nogi-pilates-v3-1.webp', 'images/exercises/Pilates/bridge-s-raiseom-nogi-pilates-v3-2.webp']],
+        ['Жим Свенда', ['images/exercises/SportAppShared/svend-1.webp', 'images/exercises/SportAppShared/svend-2.webp']],
+        ['Фронтальные приседания с гантелями', ['images/exercises/SportAppShared/front-squat-1.webp', 'images/exercises/SportAppShared/front-squat-2.webp', 'images/exercises/SportAppShared/front-squat-3.webp']],
+        ['Выпады с гантелями на правую ногу', ['images/exercises/legs/lunges-dumbbell-3.webp', 'images/exercises/legs/lunges-dumbbell-4.webp']],
+        ['Выпады с гантелями на левую ногу', ['images/exercises/legs/lunges-dumbbell-1.webp', 'images/exercises/legs/lunges-dumbbell-2.webp']],
+        ['Выпады назад с гантелями', ['images/exercises/legs/lunges-dumbbell-1.webp', 'images/exercises/legs/lunges-dumbbell-2.webp', 'images/exercises/legs/lunges-dumbbell-3.webp', 'images/exercises/legs/lunges-dumbbell-4.webp']],
+        ['Болгарские сплит-приседания на правую ногу', ['images/exercises/legs/bolgarskie-split-squats-1.webp', 'images/exercises/legs/bolgarskie-split-squats-2.webp']],
+        ['Болгарские сплит-приседания на левую ногу', ['images/exercises/legs/bolgarskie-split-squats-3.webp', 'images/exercises/legs/bolgarskie-split-squats-4.webp']],
+        ['Мёртвая тяга с гантелями', ['images/exercises/legs/rumynskaya-tyaga-dumbbell-1.png', 'images/exercises/legs/rumynskaya-tyaga-dumbbell-2.png', 'images/exercises/legs/rumynskaya-tyaga-dumbbell-3.png']],
+        ['Твист сидя с гантелью', ['images/exercises/Abs/russkiy-twist-dumbbell-1.png', 'images/exercises/Abs/russkiy-twist-dumbbell-2.png']],
+        ['Твист корпуса с гантелью', ['images/exercises/Abs/russian-twist-dumbbell-1.png', 'images/exercises/Abs/russian-twist-dumbbell-2.png']],
+        ['Сгибание рук с гантелями', ['images/exercises/Arms/sgibanie-ruk-dumbbell-standing-1.png', 'images/exercises/Arms/sgibanie-ruk-dumbbell-standing-2.png']],
+        ['Сгибание рук с гантелями на скамье Скотта', ['images/exercises/SportAppShared/scott-1.webp', 'images/exercises/SportAppShared/scott-2.webp']],
+        ['Французский жим с гантелями лёжа', ['images/exercises/SportAppShared/french-1.webp', 'images/exercises/SportAppShared/french-2.webp']],
+        ['Сгибание рук с гантелями хватом молот', ['images/exercises/Arms/molotkovye-sgibaniya-1.png', 'images/exercises/Arms/molotkovye-sgibaniya-2.png']],
+        ['Обратные отжимания от стула с весом', ['images/exercises/Arms/reverse-push-ups-ot-stula-1.png', 'images/exercises/Arms/reverse-push-ups-ot-stula-2.png']],
+        ['Жим лёжа узким хватом', ['images/exercises/SportAppShared/closepress-1.webp', 'images/exercises/SportAppShared/closepress-2.webp']],
+        ['Наклоны туловища с гантелями', ['images/exercises/legs/rumynskaya-tyaga-dumbbell-1.png', 'images/exercises/legs/rumynskaya-tyaga-dumbbell-2.png', 'images/exercises/legs/rumynskaya-tyaga-dumbbell-3.png']],
+        ['Вращение корпусом с гантелью', ['images/exercises/SportAppShared/db-rotation-1.webp', 'images/exercises/SportAppShared/db-rotation-2.webp', 'images/exercises/SportAppShared/db-rotation-3.webp']],
+        ['Ножницы ногами с утяжелением', ['images/exercises/Abs/scissors-nogami-1.png', 'images/exercises/Abs/scissors-nogami-2.png']],
+        ['Подъём ног в висе с весом', ['images/exercises/Abs/raise-nog-v-vise-s-otyagoshcheniem-1.png', 'images/exercises/Abs/raise-nog-v-vise-s-otyagoshcheniem-2.png']],
+        ['Альпинист', ['images/exercises/SportAppShared/climber-1.webp', 'images/exercises/SportAppShared/climber-2.webp', 'images/exercises/SportAppShared/climber-3.webp']],
+        ['Повороты корпуса стоя', ['images/exercises/SportAppShared/rotation-1.webp', 'images/exercises/SportAppShared/rotation-2.webp', 'images/exercises/SportAppShared/rotation-3.webp']],
+        ['Отжимания', ['images/exercises/Chest/push-ups-ot-pola-1.png', 'images/exercises/Chest/push-ups-ot-pola-2.png']],
+        ['Скручивания', ['images/exercises/Abs/crunches-lying-1.png', 'images/exercises/Abs/crunches-lying-2.png']],
+        ['Выпады', ['images/exercises/legs/lunges-in-place-1.webp', 'images/exercises/legs/lunges-in-place-2.webp', 'images/exercises/legs/lunges-in-place-3.webp', 'images/exercises/legs/lunges-in-place-4.webp']],
+    ].map(([name, paths]) => [normalizedCatalogName(name), paths]));
     // Resolve saved workouts that still use the former weighted pose names.
     for (const pose of ['Поза лука', 'Поза голубя', 'Поза верблюда', 'Стойка на лопатках']) {
         spineStretches.set(normalizedCatalogName(pose + ' с гантелью'), spineStretches.get(normalizedCatalogName(pose)));
@@ -61,6 +104,108 @@ const exercisePhotos = (() => {
 
     // Also works on static hosts that serve the Jekyll source without processing it.
     const bundled = [
+        ...Array.from(extraFrames.values()).flat(),
+        'images/exercises/Back/giperekstenziya-na-polu-1.png',
+        'images/exercises/Back/giperekstenziya-na-polu-2.png',
+        'images/exercises/Back/giperekstenziya-s-vesom-1.png',
+        'images/exercises/Back/giperekstenziya-s-vesom-2.png',
+        'images/exercises/Back/plovets-1.png',
+        'images/exercises/Back/plovets-2.png',
+        'images/exercises/Back/plovets-medlennyy-1.png',
+        'images/exercises/Back/plovets-medlennyy-2.png',
+        'images/exercises/Back/razminka-potyagivaniya-1.png',
+        'images/exercises/Back/razminka-potyagivaniya-2.png',
+        'images/exercises/Back/reverse-snow-angel-1.png',
+        'images/exercises/Back/reverse-snow-angel-2.png',
+        'images/exercises/Back/shragi-dumbbell-1.png',
+        'images/exercises/Back/shragi-dumbbell-2.png',
+        'images/exercises/Back/supermen-1.png',
+        'images/exercises/Back/supermen-2.png',
+        'images/exercises/Back/tyaga-dvuh-ganteley-k-poyasu-1.png',
+        'images/exercises/Back/tyaga-dvuh-ganteley-k-poyasu-2.png',
+        'images/exercises/Back/tyaga-ganteli-k-poyasu-s-uporom-1.png',
+        'images/exercises/Back/tyaga-ganteli-k-poyasu-s-uporom-2.png',
+        'images/exercises/Back/tyaga-ganteli-k-poyasu-s-uporom-3.png',
+        'images/exercises/Back/tyaga-odnoy-ganteli-v-upore-1.png',
+        'images/exercises/Back/tyaga-odnoy-ganteli-v-upore-2.png',
+        'images/exercises/Back/tyaga-odnoy-ganteli-v-upore-3.png',
+        'images/exercises/Back/y-t-w-raisey-lying-1.png',
+        'images/exercises/Back/y-t-w-raisey-lying-2.png',
+        'images/exercises/Back/y-t-w-raisey-lying-3.png',
+        'images/exercises/Chest/fly-ganteley-lying-1.png',
+        'images/exercises/Chest/fly-ganteley-lying-2.png',
+        'images/exercises/Chest/fly-ganteley-na-bendnoy-skame-1.png',
+        'images/exercises/Chest/fly-ganteley-na-bendnoy-skame-2.png',
+        'images/exercises/Chest/krugovye-vrashcheniya-rukami-1.png',
+        'images/exercises/Chest/krugovye-vrashcheniya-rukami-2.png',
+        'images/exercises/Chest/press-odnoy-ganteli-lying-1.png',
+        'images/exercises/Chest/press-odnoy-ganteli-lying-2.png',
+        'images/exercises/Chest/pulover-dumbbell-1.png',
+        'images/exercises/Chest/pulover-dumbbell-2.png',
+        'images/exercises/Chest/push-ups-close-grip-kneeling-1.png',
+        'images/exercises/Chest/push-ups-close-grip-kneeling-2.png',
+        'images/exercises/Chest/push-ups-feet-elevated-vysoko-1.png',
+        'images/exercises/Chest/push-ups-feet-elevated-vysoko-2.png',
+        'images/exercises/Chest/push-ups-na-brusyah-s-otyagoshcheniem-1.png',
+        'images/exercises/Chest/push-ups-na-brusyah-s-otyagoshcheniem-2.png',
+        'images/exercises/Chest/push-ups-v-almaz-1.png',
+        'images/exercises/Chest/push-ups-v-almaz-2.png',
+        'images/exercises/Chest/push-ups-wide-grip-1.png',
+        'images/exercises/Chest/push-ups-wide-grip-2.png',
+        'images/exercises/legs/bolgarskie-split-squats-s-pryzhkom-1.webp',
+        'images/exercises/legs/bolgarskie-split-squats-s-pryzhkom-2.webp',
+        'images/exercises/legs/bolgarskie-split-squats-s-pryzhkom-3.webp',
+        'images/exercises/legs/bolgarskie-split-squats-s-pryzhkom-4.webp',
+        'images/exercises/legs/jumps-na-odnoy-noge-1.webp',
+        'images/exercises/legs/jumps-na-odnoy-noge-2.webp',
+        'images/exercises/legs/jumps-na-odnoy-noge-3.webp',
+        'images/exercises/legs/jumps-na-odnoy-noge-4.webp',
+        'images/exercises/legs/lunges-v-storony-1.webp',
+        'images/exercises/legs/lunges-v-storony-2.webp',
+        'images/exercises/legs/lunges-v-storony-3.webp',
+        'images/exercises/legs/lunges-v-storony-dumbbell-1.webp',
+        'images/exercises/legs/lunges-v-storony-dumbbell-2.webp',
+        'images/exercises/legs/lunges-v-storony-dumbbell-3.webp',
+        'images/exercises/legs/lunges-v-storony-gluboko-1.webp',
+        'images/exercises/legs/lunges-v-storony-gluboko-2.webp',
+        'images/exercises/legs/lunges-v-storony-gluboko-3.webp',
+        'images/exercises/legs/pistoletik-s-oporoy-1.webp',
+        'images/exercises/legs/pistoletik-s-oporoy-2.webp',
+        'images/exercises/legs/pistoletik-s-oporoy-3.webp',
+        'images/exercises/legs/pistoletik-s-oporoy-4.webp',
+        'images/exercises/legs/raises-nogoy-nazad-1.webp',
+        'images/exercises/legs/raises-nogoy-nazad-2.webp',
+        'images/exercises/legs/raises-nogoy-nazad-3.webp',
+        'images/exercises/legs/raises-nogoy-nazad-medlenno-1.webp',
+        'images/exercises/legs/raises-nogoy-nazad-medlenno-2.webp',
+        'images/exercises/legs/raises-nogoy-nazad-medlenno-amplitudno-1.webp',
+        'images/exercises/legs/raises-nogoy-nazad-medlenno-amplitudno-2.webp',
+        'images/exercises/legs/raises-nogoy-nazad-medlenno-amplitudno-3.webp',
+        'images/exercises/legs/razminka-krugovye-dvizheniya-tazom-i-raises-3.webp',
+        'images/exercises/legs/razminka-krugovye-dvizheniya-tazom-i-raises-4.webp',
+        'images/exercises/legs/razminka-krugovye-dvizheniya-tazom-i-raises-5.webp',
+        'images/exercises/legs/razminka-raises-nogami-1.webp',
+        'images/exercises/legs/razminka-raises-nogami-2.webp',
+        'images/exercises/legs/razminka-raises-nogami-3.webp',
+        'images/exercises/legs/razminka-raises-nogami-4.webp',
+        'images/exercises/legs/rumynskaya-tyaga-na-odnoy-noge-dumbbell-1.webp',
+        'images/exercises/legs/rumynskaya-tyaga-na-odnoy-noge-dumbbell-2.webp',
+        'images/exercises/legs/rumynskaya-tyaga-na-odnoy-noge-dumbbell-3.webp',
+        'images/exercises/legs/squats-plie-dumbbell-1.webp',
+        'images/exercises/legs/squats-plie-dumbbell-2.webp',
+        'images/exercises/legs/squats-u-steny-1.webp',
+        'images/exercises/legs/squats-u-steny-2.webp',
+        'images/exercises/legs/squats-u-steny-3.webp',
+        'images/exercises/legs/squats-u-steny-gluboko-1.webp',
+        'images/exercises/legs/squats-u-steny-gluboko-2.webp',
+        'images/exercises/legs/yagodichnyy-bridge-1.webp',
+        'images/exercises/legs/yagodichnyy-bridge-2.webp',
+        'images/exercises/legs/yagodichnyy-bridge-dumbbell-1.webp',
+        'images/exercises/legs/yagodichnyy-bridge-dumbbell-2.webp',
+        'images/exercises/legs/yagodichnyy-bridge-na-odnoy-noge-1.webp',
+        'images/exercises/legs/yagodichnyy-bridge-na-odnoy-noge-2.webp',
+        'images/exercises/legs/yagodichnyy-bridge-na-odnoy-noge-3.webp',
+
         "images/exercises/Chest/push-ups-ot-pola-chastichnye-1.png",
         "images/exercises/Chest/push-ups-ot-pola-chastichnye-2.png",
         ...Array.from(cardioByName.values()).flatMap(exercise => exercise.images.filter(path =>
@@ -548,7 +693,7 @@ const exercisePhotos = (() => {
             const r = await fetch('exercise-image-index.json', {signal: AbortSignal.timeout(5000)});
             if (!r.ok) throw Error();
             const paths = await r.json();
-            if (Array.isArray(paths) && paths.length) return new Set(paths);
+            if (Array.isArray(paths) && paths.length) return new Set([...paths, ...Array.from(extraFrames.values()).flat()]);
         } catch {}
         return new Set(bundled);
     }
@@ -562,7 +707,7 @@ const exercisePhotos = (() => {
         const pilates = ['Пилатес', 'Pilates'].includes(ex?.category) && pilatesByName.get(normalizedCatalogName(ex.name));
         const crossfit = ex?.category === 'Кроссфит' && !ex.images?.some(path => /^(?:https?:|blob:|data:image\/)/i.test(path))
             && crossfitByName.get(normalizedCatalogName(ex.name));
-        const candidates = [crossfit, pilates, legacyCardioExercise(ex)?.images, ex?.images, stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
+        const candidates = [crossfit, pilates, legacyCardioExercise(ex)?.images, ex?.images, extraFrames.get(normalizedCatalogName(ex?.name)), stretchFor(ex)?.images, ...(photosByName.get(exerciseNameKey(ex?.name)) || [])];
         for (const images of candidates) {
             if (!Array.isArray(images)) continue;
             const paths = images.filter(path => typeof path === 'string' &&
@@ -734,7 +879,7 @@ const exercisePhotos = (() => {
 
 // A timed exercise can be in preview even when no sets have been completed.
 function isMovingInterval(exercise) {
-    return /^(разминка:|бег |ходьба |шаги |скакалка|боковые наклоны в висе)|кошка-корова/.test(normalizedCatalogName(exercise?.name));
+    return /^(разминка:|альпинист$|степ-ап |повороты корпуса стоя$|бег |ходьба |шаги |скакалка|боковые наклоны в висе)|кошка-корова/.test(normalizedCatalogName(exercise?.name));
 }
 
 document.addEventListener('DOMContentLoaded', () => {
