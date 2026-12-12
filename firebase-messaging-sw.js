@@ -13,14 +13,15 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-// Обработка push, когда приложение в фоне или закрыто
-messaging.onBackgroundMessage((payload) => {
-  console.log('[SW] Получено фоновое push:', payload);
-  const title = payload.notification?.title || 'SportApp';
-  const options = {
-    body: payload.notification?.body || '',
-    icon: '/images/icon-192.png',
-    badge: '/images/icon-192.png'
-  };
-  self.registration.showNotification(title, options);
+// FCM displays notification payloads automatically in the background.
+// Only data messages need a manual notification.
+messaging.onBackgroundMessage(payload => {
+  if (payload.notification) return;
+  const data = payload.data || {};
+  if (!data.title && !data.body) return;
+  return self.registration.showNotification(data.title || 'SportApp', {
+    body: data.body || '',
+    icon: new URL('./images/preview.png', self.location.href).href,
+    silent: false
+  });
 });
