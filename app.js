@@ -8765,14 +8765,13 @@ function createTutorialOverlay(step) {
     tooltip.style.bottom = '30px';
     tooltip.style.top = 'auto';
 
-    tooltip.innerHTML = `
-        <div class="tutorial-dots">${dotsHtml}</div>
-        <p class="tutorial-text">${step.text}</p>
-        <div class="tutorial-buttons">
-            <button class="btn btn-secondary" onclick="finishTutorial(true)">Завершить обучение</button>
-            <button class="btn btn-primary" onclick="this.disabled=true; nextTutorialStep()">${buttonText}</button>
-        </div>
-    `;
+tooltip.innerHTML = `
+    <div class="tutorial-dots">${dotsHtml}</div>
+    <p class="tutorial-text">${step.text}</p>
+    <div class="tutorial-buttons">
+        <button class="btn btn-primary" onclick="this.disabled=true; nextTutorialStep()">${buttonText}</button>
+    </div>
+`;
     document.body.appendChild(tooltip);
 
     const autoSteps = [null]; //тут числа

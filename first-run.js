@@ -80,15 +80,17 @@ const FirstRun = (() => {
             const name =
                 profile.displayName || state.signupName || user.displayName || user.email.split('@')[0];
             const updates = { emailVerified: true, email: user.email, lastSeenAt: stamp() };
-            if (!publicDoc.exists)
-                Object.assign(updates, {
-                    displayName: name,
-                    email: user.email,
-                    createdAt: user.metadata.creationTime,
-                    avatar: 'bodybuilding',
-                    level: 1,
-                    totalXp: 0
-                });
+            
+if (!publicDoc.exists)
+    Object.assign(updates, {
+        displayName: name,
+        email: user.email,
+        createdAt: user.metadata.creationTime,
+        avatar: 'bodybuilding',
+        level: 1,
+        totalXp: 0,
+        premium: false
+    });
             tx.set(profileRef(uid), updates, { merge: true });
             return { uid, profile, state, name, prior: profile.lastSeenAt, params: {} };
         });
@@ -101,6 +103,20 @@ const FirstRun = (() => {
         data.params = latestParameters(snap.docs.map((doc) => doc.data()));
         if (firebase.auth().currentUser?.uid === uid) {
             session = data;
+            if (!Object.prototype.hasOwnProperty.call(data.profile, 'premium')) {
+    db.runTransaction(async (tx) => {
+        const ref = profileRef(uid);
+        const snapshot = await tx.get(ref);
+
+        if (snapshot.exists && snapshot.data().premium === undefined) {
+            tx.update(ref, {
+                premium: false
+            });
+        }
+    }).catch(error => {
+        console.warn('Не удалось создать поле premium:', error);
+    });
+}
             Object.assign(data.params, savedDraft(uid).params);
             await flushDraft(data);
         }
@@ -142,11 +158,30 @@ const FirstRun = (() => {
     }
     function resolvedRoute() {
         const s = session;
+        if (s.returningFinished) return 'done';
         if (s.returnGreeting) return 'returning';
         if (s.state.stage !== 'done' && s.state.stage !== 'rules') return s.state.stage;
         if (s.state.rulesVersion === VERSION && s.state.stage === 'done') return 'done';
         return 'rules';
     }
+    function animateFirstRunStep() {
+    modal.animate(
+        [
+            {
+                opacity: 0,
+                transform: 'translateY(60px) scale(0.95)'
+            },
+            {
+                opacity: 1,
+                transform: 'translateY(0) scale(1)'
+            }
+        ],
+        {
+            duration: 600,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)'
+        }
+    );
+}
     function render() {
         if (!owns(session)) return;
         route = resolvedRoute();
@@ -159,6 +194,11 @@ const FirstRun = (() => {
             return;
         }
         if (route === 'tutorial') {
+                if (previewMode) {
+        session.state.stage = 'rules';
+        render();
+        return;
+    }
             if (modal.open) modal.close();
             if (!tutorialActive) {
                 // Step one can display while the feed and its images are loading.
@@ -176,12 +216,12 @@ const FirstRun = (() => {
         const step = ['gender', 'inventory'].indexOf(route) + 1;
         if (step) {
             const bars = element(modal, 'div', '', 'step-dots');
-            for (let i = 0; i < 3; i++) element(bars, 'span', '', 'step-dot' + (i < step ? ' active' : ''));
+            for (let i = 0; i < 2; i++) element(bars, 'span', '', 'step-dot' + (i < step ? ' active' : ''));
         }
         const title = element(modal, 'h2', '', 'modal-title');
         title.id = 'firstTitle';
         title.tabIndex = -1;
-        const desc = element(modal, 'p', '', 'first-description');
+        const desc = element(modal, 'p', '', 'modal-text first-description');
         const body = element(modal, 'div', '', 'first-fields');
         const status = element(modal, 'p', '', 'first-status');
         status.setAttribute('role', 'alert');
@@ -192,137 +232,469 @@ const FirstRun = (() => {
             b.onclick = () => operate(fn);
             return b;
         }
-        if (route === 'welcome') {
-            title.textContent = 'Добро пожаловать, ' + session.name + '!';
-            desc.textContent = 'Ваш путь к лучшей версии себя начинается здесь.';
-            element(body, 'p', 'Настройте SportApp под себя.');
-            action('Начнём', () => move('offer'));
-        } else if (route === 'offer') {
-            title.textContent = 'Настроим Ваш профиль?';
-            desc.textContent =
-                'Расскажите немного о себе, чтобы приложение могло лучше подбирать тренировки и отслеживать Ваш прогресс.';
-            element(body, 'small', 'Около 1 минуты');
-            action('Настроить профиль', () => move('gender'));
-            const skip = () => move('body', { skippedProfile: true });
-            action('Не сейчас', skip, true);
-        } else if (step) {
-            const values = {};
-            if (route === 'gender') {
-                values.gender = session.profile.gender || 'male';
-                title.textContent = 'Укажите свой пол';
-                desc.textContent = 'Это поможет персонализировать рекомендации.';
-                const grid = element(body, 'div', '', 'first-choices');
-                for (const [value, name, img] of [
-                    ['male', 'Мужской', 'avatar-men'],
-                    ['female', 'Женский', 'avatar-woman']
-                ]) {
-                    const b = element(grid, 'button', '', 'first-choice');
-                    const image = element(b, 'img');
-                    image.src = 'images/' + img + '.png';
-                    image.alt = '';
-                    element(b, 'span', name);
-                    b.setAttribute('aria-pressed', String(values.gender === value));
-                    b.onclick = () => {
-                        values.gender = value;
-                        grid.querySelectorAll('button').forEach((item) =>
-                            item.setAttribute('aria-pressed', String(item === b))
-                        );
-                    };
-                }
-            } else if (route === 'inventory') {
-                title.textContent = 'Какой инвентарь у Вас есть?';
-                desc.textContent = 'Выберите всё, что можете использовать во время тренировок.';
-                const selected = new Set(session.profile.inventory || []);
-                const grid = element(body, 'div', '', 'first-choices');
-                const count = element(body, 'small');
-                function refresh() {
-                    count.textContent = 'Выбрано: ' + selected.size;
-                    for (const b of grid.children)
-                        b.setAttribute('aria-pressed', String(selected.has(b.value)));
-                }
-                for (const [key, label] of Object.entries(options)) {
-                    const b = element(grid, 'button', label, 'first-choice');
-                    b.value = key;
-                    if (key === 'none') element(b, 'small', 'Тренировки с собственным весом');
-                    b.onclick = () => {
-                        if (selected.has(key)) selected.delete(key);
-                        else {
-                            if (key === 'none') selected.clear();
-                            else selected.delete('none');
-                            selected.add(key);
-                        }
-                        values.inventory = [...selected];
-                        refresh();
-                    };
-                }
-                refresh();
-            }
-            const next = step === 1 ? 'inventory' : 'body';
-            action('Пропустить', () => move(next), true);
-            const proceed = action('Продолжить', () => move(next, {}, values));
-            proceed.disabled = step === 1 && !values.gender;
-        } else if (route === 'body') {
-            title.textContent = 'Заполните параметры тела';
-            desc.textContent = 'Вы можете добавить замеры для отслеживания прогресса.';
-            action('Заполнить параметры', () => {
-                const original = document.querySelector('#addMeasurementModal .modal-content');
-                const form = original.cloneNode(true);
-                form.querySelector('.modal-title').id = 'firstTitle';
-                form.querySelector('.modal-text').textContent = 'Вы можете заполнить часть полей.';
-                const inputs = [...form.querySelectorAll('input')];
-                for (const input of inputs) {
-                    input.name = input.id.slice('measure'.length).toLowerCase();
-                    input.removeAttribute('id');
-                    input.value = '';
-                }
-                const [skip, save] = form.querySelectorAll('button');
-                skip.removeAttribute('onclick');
-                save.removeAttribute('onclick');
-                skip.textContent = 'Пропустить';
-                skip.onclick = () => operate(() => move('learn'));
-                save.onclick = () => operate(() => {
-                    const params = {};
-                    for (const input of inputs) {
-                        if (!input.reportValidity()) return;
-                        if (input.value !== '') params[input.name] = input.valueAsNumber;
-                    }
-                    return move('learn', {}, {}, params);
-                });
-                modal.replaceChildren(...form.childNodes, status);
-                inputs[0].focus();
+if (route === 'welcome') {
+    title.className = 'modal-title';
+    title.textContent = 'Добро пожаловать, ' + session.name + '!';
 
-            });
-            action('Пропустить', () => move('learn'), true);
-        } else if (route === 'learn') {
-            title.textContent = 'Познакомимся со SportApp?';
-            desc.textContent =
-                'Покажем, как создавать тренировки, зарабатывать опыт, следить за прогрессом и пользоваться основными функциями.';
-            element(body, 'small', 'Около 2 минут');
-            action('Пройти обучение', () => move('tutorial'));
-            const skip = () => move('rules', { skippedTutorial: true });
-            action('Начать самостоятельно', skip, true);
-        } else if (route === 'returning') {
-            title.textContent = 'С возвращением!';
-            desc.textContent = 'Хотите пройти обучение?';
-            action('Пройти обучение', () => move('tutorial'));
-            action('Пропустить', () => move('rules'), true);
-        } else {
-            const template = document.getElementById('originalRules');
-            modal.replaceChildren(template.content.cloneNode(true), status);
-            const accept = modal.querySelector('#rulesAcceptBtn');
-            accept.onclick = () => operate(async () => {
-                if (modal.querySelector('.rule-checkbox:not(:checked)')) {
-                    showToast('⚠️ Примите все правила, чтобы продолжить');
-                    return;
-                }
-                await move('done', { rulesVersion: VERSION, acceptedAt: stamp() });
-                showToast('✅ Спасибо за честность! Приятных тренировок!');
-            });
+    desc.className = 'modal-text';
+    title.style.textAlign = 'center';
+    desc.innerHTML = 'Ваш путь к лучшей версии себя начинается здесь.<br>Настройте SportApp под себя.';
+
+body.innerHTML = `
+    <div class="welcome-features">
+        <div class="welcome-feature">
+            <i class="fa-solid fa-chart-bar"></i>
+            <span>Результаты</span>
+        </div>
+        <div class="welcome-feature">
+            <i class="fa-solid fa-dumbbell"></i>
+            <span>Тренировки</span>
+        </div>
+        <div class="welcome-feature">
+            <i class="fa-solid fa-user-group"></i>
+            <span>Друзья</span>
+        </div>
+    </div>
+`;
+
+    action('Начнём', () => move('offer'));
+} else if (route === 'offer') {
+    title.className = 'modal-title';
+    title.style.textAlign = 'center';
+    title.textContent = 'Настроим Ваш профиль?';
+
+    desc.className = 'modal-text';
+    desc.textContent =
+        'Расскажите немного о себе, чтобы приложение могло лучше подбирать тренировки и отслеживать Ваш прогресс.';
+
+    body.innerHTML = `
+        <div class="welcome-features" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="welcome-feature">
+                <i class="fa-solid fa-venus-mars"></i>
+                <span>Пол</span>
+            </div>
+            <div class="welcome-feature">
+                <i class="fa-solid fa-dumbbell"></i>
+                <span>Инвентарь</span>
+            </div>
+        </div>
+    `;
+
+    action('Настроить профиль', () => move('gender'));
+
+    const skip = () => move('body', { skippedProfile: true });
+    action('Не сейчас', skip, true);
+} else if (step) {
+    const values = {};
+
+    if (route === 'gender') {
+        values.gender = session.profile.gender || 'male';
+
+        title.className = 'modal-title';
+        title.style.textAlign = 'center';
+        title.textContent = 'Укажите свой пол';
+
+desc.className = 'modal-text';
+desc.textContent = 'Укажите Ваш пол, чтобы SportApp мог точнее подбирать тренировки и учитывать Ваши индивидуальные особенности при составлении рекомендаций.';
+
+        const grid = element(body, 'div', '', 'gender-choices');
+
+        for (const [value, name, img] of [
+            ['male', 'Мужской', 'avatar-men'],
+            ['female', 'Женский', 'avatar-woman']
+        ]) {
+            const b = element(grid, 'button', '', 'gender-choice');
+            b.type = 'button';
+
+            const image = element(b, 'img');
+            image.src = 'images/' + img + '.png';
+            image.alt = '';
+
+            element(b, 'span', name);
+
+            const check = element(b, 'i');
+            check.className = 'fa-solid fa-circle-check gender-check';
+
+            b.setAttribute('aria-pressed', String(values.gender === value));
+
+            b.onclick = () => {
+                values.gender = value;
+
+                grid.querySelectorAll('button').forEach(item => {
+                    item.setAttribute('aria-pressed', String(item === b));
+                });
+            };
         }
-        if (!modal.open) modal.showModal();
-        modal.scrollTop = 0;
-        (modal.querySelector('.modal-title') || title).focus({ preventScroll: true });
+} else if (route === 'inventory') {
+    title.className = 'modal-title';
+    title.style.textAlign = 'center';
+    title.textContent = 'Какой инвентарь у Вас есть?';
+
+    desc.className = 'modal-text';
+    desc.textContent =
+        'Выберите инвентарь, который Вы можете использовать во время тренировок, чтобы SportApp мог подбирать подходящие для Вас упражнения.';
+
+    const selected = new Set(session.profile.inventory || []);
+    const grid = element(body, 'div', '', 'inventory-choices');
+
+    const icons = {
+        none: 'fa-solid fa-person',
+        dumbbells: 'fa-solid fa-dumbbell',
+        mat: 'fa-solid fa-rug',
+        pullup: 'pullup-icon'
+    };
+
+    function refresh() {
+        for (const b of grid.children) {
+            b.setAttribute('aria-pressed', String(selected.has(b.value)));
+        }
     }
+
+    for (const [key, label] of Object.entries(options)) {
+        const b = element(grid, 'button', '', 'inventory-choice');
+        b.type = 'button';
+        b.value = key;
+
+        const icon = element(b, 'i');
+        icon.className = icons[key] + ' inventory-icon';
+
+        element(b, 'span', label);
+
+        const check = element(b, 'i');
+        check.className = 'fa-solid fa-circle-check inventory-check';
+
+        b.onclick = () => {
+            if (selected.has(key)) {
+                selected.delete(key);
+            } else {
+                if (key === 'none') {
+                    selected.clear();
+                } else {
+                    selected.delete('none');
+                }
+
+                selected.add(key);
+            }
+
+            values.inventory = [...selected];
+            refresh();
+        };
+    }
+
+    refresh();
+}
+
+const next = step === 1 ? 'inventory' : 'body';
+
+action('Пропустить', () => move(next), true);
+
+const proceed = action('Продолжить', () => move(next, {}, values));
+proceed.disabled = step === 1 && !values.gender;
+} else if (route === 'body') {
+    title.className = 'modal-title';
+    title.style.textAlign = 'center';
+    title.textContent = 'Заполните параметры тела';
+
+    desc.className = 'modal-text';
+    desc.textContent =
+        'Добавьте свои текущие параметры, чтобы отслеживать изменения тела, сравнивать результаты и наблюдать за своим прогрессом.';
+
+    body.innerHTML = `
+        <div class="welcome-features">
+            <div class="welcome-feature">
+                <i class="fa-solid fa-ruler-vertical"></i>
+                <span>Рост</span>
+            </div>
+            <div class="welcome-feature">
+                <i class="fa-solid fa-weight-scale"></i>
+                <span>Вес</span>
+            </div>
+            <div class="welcome-feature">
+                <i class="fa-solid fa-ruler"></i>
+                <span>Объёмы</span>
+            </div>
+        </div>
+    `;
+
+    action('Заполнить параметры', () => {
+        const original = document.querySelector(
+            '#addMeasurementModal .modal-content'
+        );
+
+        const form = original.cloneNode(true);
+
+        const formTitle = form.querySelector('.modal-title');
+        formTitle.id = 'firstTitle';
+        formTitle.style.textAlign = 'center';
+        formTitle.textContent = 'Ваши параметры';
+
+        form.querySelector('.modal-text').textContent =
+            'Укажите известные Вам параметры. Остальные Вы сможете заполнить позднее в разделе «Статистика».';
+
+        const inputs = [...form.querySelectorAll('input')];
+
+        for (const input of inputs) {
+            input.name = input.id.slice('measure'.length).toLowerCase();
+            input.removeAttribute('id');
+            input.value = '';
+        }
+
+        const [skip, save] = form.querySelectorAll('button');
+
+        skip.removeAttribute('onclick');
+        save.removeAttribute('onclick');
+
+        skip.textContent = 'Пропустить';
+        save.textContent = 'Сохранить';
+
+        skip.onclick = () => operate(() => move('learn'));
+
+        save.onclick = () => operate(() => {
+            const params = {};
+
+            for (const input of inputs) {
+                if (!input.reportValidity()) return;
+
+                if (input.value !== '') {
+                    params[input.name] = input.valueAsNumber;
+                }
+            }
+
+            return move('learn', {}, {}, params);
+        });
+
+        modal.replaceChildren(...form.childNodes, status);
+        animateFirstRunStep();
+        modal.scrollTop = 0;
+    });
+
+    action('Пропустить', () => move('learn'), true);
+} else if (route === 'learn') {
+    title.className = 'modal-title';
+    title.style.textAlign = 'center';
+    title.textContent = 'Познакомимся со SportApp?';
+
+    desc.className = 'modal-text';
+    desc.textContent =
+        'Пройдите небольшое обучение, чтобы узнать, как создавать тренировки, зарабатывать опыт и отслеживать свои результаты.';
+
+    body.innerHTML = `
+        <div class="welcome-features">
+            <div class="welcome-feature">
+                <i class="fa-solid fa-dumbbell"></i>
+                <span>Тренировки</span>
+            </div>
+            <div class="welcome-feature">
+                <i class="fa-solid fa-trophy"></i>
+                <span>Достижения</span>
+            </div>
+            <div class="welcome-feature">
+                <i class="fa-solid fa-chart-bar"></i>
+                <span>Статистика</span>
+            </div>
+        </div>
+    `;
+
+    action('Пройти обучение', () => move('tutorial'));
+
+    action('Начать самостоятельно', () =>
+        move('rules', { skippedTutorial: true }), true
+    );
+
+} else if (route === 'returning') {
+    const name = session.name;
+    const user = firebase.auth().currentUser;
+
+    const lastVisit = session.prior?.toMillis?.()
+        ?? Date.parse(session.prior);
+
+    const days = Number.isFinite(lastVisit)
+        ? Math.max(0, Math.floor(
+            (Date.now() - lastVisit) / 86400000
+        ))
+        : 0;
+
+    title.className = 'modal-title';
+    title.style.textAlign = 'center';
+    desc.className = 'modal-text';
+
+    if (days < 1) {
+        title.textContent = `С возвращением, ${name}!`;
+
+        desc.textContent =
+            'Рады снова видеть Вас в SportApp! Продолжайте тренироваться и достигать новых результатов.';
+
+    } else if (days < 4) {
+        title.textContent = 'Рады снова видеть Вас!';
+
+        desc.textContent =
+            'Продолжайте двигаться к своим целям. Каждая тренировка приближает Вас к желаемому результату.';
+
+    } else if (days < 8) {
+        title.textContent = 'Давно не виделись!';
+
+        desc.textContent =
+            'Сегодня отличный день, чтобы вернуться к тренировкам и продолжить работу над собой.';
+
+    } else if (days <= 30) {
+        title.textContent = `${name}, мы скучали!`;
+
+        desc.textContent =
+            'Ваш прогресс сохранён. Продолжайте с того места, где остановились, и ставьте новые цели.';
+
+    } else {
+        title.textContent = 'Время вернуться в форму!';
+
+        desc.textContent =
+            'Рады Вашему возвращению в SportApp! Начните в комфортном темпе и постепенно возвращайтесь к тренировкам.';
+    }
+
+    body.innerHTML = `
+        <div class="welcome-features">
+
+            <div class="welcome-feature">
+                <i class="fa-solid fa-dumbbell"></i>
+                <strong class="welcome-stat" id="welcomeWorkouts">
+                    …
+                </strong>
+                <span>Тренировки</span>
+            </div>
+
+            <div class="welcome-feature">
+                <i class="fa-solid fa-star"></i>
+                <strong class="welcome-stat" id="welcomeXP">
+                    …
+                </strong>
+                <span>Опыт XP</span>
+            </div>
+
+            <div class="welcome-feature">
+                <i class="fa-solid fa-trophy"></i>
+                <strong class="welcome-stat" id="welcomeAchievements">
+                    …
+                </strong>
+                <span>Достижения</span>
+            </div>
+
+        </div>
+    `;
+
+    const workoutsEl = body.querySelector('#welcomeWorkouts');
+    const xpEl = body.querySelector('#welcomeXP');
+    const achievementsEl = body.querySelector('#welcomeAchievements');
+
+    async function loadWelcomeStats() {
+        if (!user) {
+            workoutsEl.textContent = '—';
+            xpEl.textContent = '—';
+            achievementsEl.textContent = '—';
+            return;
+        }
+
+        const [profileResult, workoutsResult] =
+            await Promise.allSettled([
+                getUserProfile(user.uid, { force: true }),
+                getUserWorkoutsFromFirestore(user.uid, {
+                    force: true
+                })
+            ]);
+
+        if (!body.isConnected) return;
+
+        // Тренировки
+        if (
+            workoutsResult.status === 'fulfilled' &&
+            workoutsResult.value.success
+        ) {
+            const workouts = workoutsResult.value.data;
+
+            workoutsEl.textContent = workouts
+                .filter(countsAsWorkout)
+                .length
+                .toLocaleString('ru-RU');
+        } else {
+            workoutsEl.textContent = '—';
+            console.error('Ошибка загрузки тренировок', workoutsResult);
+        }
+
+        // Опыт и достижения
+        if (
+            profileResult.status === 'fulfilled' &&
+            profileResult.value.success
+        ) {
+            const profile = profileResult.value.data;
+
+            const xp = Number(profile.totalXp ?? 0);
+
+            xpEl.textContent = xp.toLocaleString('ru-RU');
+
+            const achievements = profile.achievements || {};
+
+            const unlocked = ACHIEVEMENTS_CONFIG.filter(
+                item => achievements[item.id] === true
+            ).length;
+
+            achievementsEl.textContent =
+                `${unlocked}/${ACHIEVEMENTS_CONFIG.length}`;
+
+        } else {
+            xpEl.textContent = '—';
+            achievementsEl.textContent = '—';
+
+            console.error('Ошибка загрузки профиля', profileResult);
+        }
+    }
+
+    loadWelcomeStats();
+
+    action('Продолжить', () => {
+        if (typeof previewMode !== 'undefined' && previewMode) {
+            window.sportAppPreview.close();
+            return;
+        }
+
+        session.returnGreeting = false;
+        session.returningFinished = true;
+
+        render();
+    });
+
+} else {
+    const template = document.getElementById('originalRules');
+
+    modal.replaceChildren(
+        template.content.cloneNode(true),
+        status
+    );
+
+    const accept = modal.querySelector('#rulesAcceptBtn');
+
+    accept.onclick = () => operate(async () => {
+        if (modal.querySelector('.rule-checkbox:not(:checked)')) {
+            showToast('⚠️ Примите все правила, чтобы продолжить');
+            return;
+        }
+
+        await move('done', {
+            rulesVersion: VERSION,
+            acceptedAt: stamp()
+        });
+
+        showToast('✅ Спасибо за честность! Приятных тренировок!');
+    });
+}
+
+if (!modal.open) {
+    modal.showModal();
+} else {
+    animateFirstRunStep();
+}
+
+modal.scrollTop = 0;
+
+(modal.querySelector('.modal-title') || title)
+    .focus({ preventScroll: true });
+}
     async function operate(fn) {
         if (busy) return;
         busy = true;
@@ -345,6 +717,22 @@ const FirstRun = (() => {
         }
     }
     async function move(next, patch = {}, profile = {}, params = {}) {
+            if (previewMode) {
+        Object.assign(session.profile, profile);
+        Object.assign(session.params, params);
+        Object.assign(session.state, patch);
+
+        session.returnGreeting = false;
+
+        if (next === 'done') {
+            window.sportAppPreview.close();
+            return;
+        }
+
+        session.state.stage = next;
+        render();
+        return;
+    }
         const active = session;
         if (!owns(active)) return;
         const uid = active.uid,
@@ -398,6 +786,49 @@ const FirstRun = (() => {
         if (!modal.open) modal.showModal();
         await operate(() => move('rules', { skippedTutorial: early }));
     }
+    let previewMode = false;
+let originalSession = null;
+
+window.sportAppPreview = {
+    newUser() {
+        this.show('welcome');
+    },
+
+    returningUser() {
+        this.show('returning');
+    },
+
+    show(stage) {
+        if (!session) return;
+
+        if (!previewMode) {
+            originalSession = session;
+
+            session = {
+                ...session,
+                state: { ...session.state },
+                profile: { ...session.profile },
+                params: { ...session.params }
+            };
+
+            previewMode = true;
+        }
+
+        session.returnGreeting = stage === 'returning';
+        session.state.stage = stage;
+        render();
+    },
+
+    close() {
+        if (!previewMode) return;
+
+        session = originalSession;
+        originalSession = null;
+        previewMode = false;
+
+        if (modal.open) modal.close();
+    }
+};
     return {
         register,
         prepare,

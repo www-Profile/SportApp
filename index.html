@@ -1999,7 +1999,7 @@
         </form>
     </main>
 </div>
-<template id="originalRules"><div id="firstTitle" tabindex="-1" class="modal-title">Правила</div>
+<template id="originalRules"><div id="firstTitle" tabindex="-1" class="modal-title" style="display: flex; justify-content: center;">Правила</div>
             <p class="modal-text">
                 Эти правила нужны для точного подсчета вашего прогресса, если будете придумывать свои результаты, то смысл приложения теряется...
             </p>
@@ -2662,20 +2662,24 @@
             Отметьте, какой инвентарь у вас есть. Это поможет подбирать подходящие тренировки.
         </p>
 
-<div class="inventory-grid" style="margin-bottom: 1rem;">
-    <button type="button" class="inventory-btn" data-inventory="none" onclick="toggleInventory(this)"><span class="inventory-name">Без инвентаря</span></button>
-    <button type="button" class="inventory-btn" data-inventory="barbell" onclick="toggleInventory(this)"><span class="inventory-name">Штанга</span></button>
-    <button type="button" class="inventory-btn" data-inventory="bars" onclick="toggleInventory(this)"><span class="inventory-name">Брусья</span></button>
-    <button type="button" class="inventory-btn" data-inventory="bands" onclick="toggleInventory(this)"><span class="inventory-name">Фитнес-резинки</span></button>
-    <button type="button" class="inventory-btn" data-inventory="kettlebells" onclick="toggleInventory(this)"><span class="inventory-name">Гири</span></button>
-    <button type="button" class="inventory-btn" data-inventory="bench" onclick="toggleInventory(this)"><span class="inventory-name">Скамья</span></button>
-    <button type="button" class="inventory-btn" data-inventory="machines" onclick="toggleInventory(this)"><span class="inventory-name">Тренажёры</span></button>
+<div class="inventory-grid" style="
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+">
+    <button type="button" class="inventory-btn" data-inventory="none" onclick="toggleInventory(this)">
+        <span class="inventory-name">Без инвентаря</span>
+    </button>
+
     <button type="button" class="inventory-btn" data-inventory="dumbbells" onclick="toggleInventory(this)">
         <span class="inventory-name">Гантели</span>
     </button>
+
     <button type="button" class="inventory-btn" data-inventory="mat" onclick="toggleInventory(this)">
         <span class="inventory-name">Коврик</span>
     </button>
+
     <button type="button" class="inventory-btn" data-inventory="pullup" onclick="toggleInventory(this)">
         <span class="inventory-name">Турник</span>
     </button>

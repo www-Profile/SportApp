@@ -8316,10 +8316,14 @@ body.theme-dark-mode #premiumSlideshow {
 .auth-flow header > button, #authNumber { position: absolute; }
 .auth-flow header > button { left: 0; font-size: 1.4rem; }
 #authNumber { right: 0; }
-.auth-flow .step-dots, #firstRun .step-dots { width: 100%; margin: .7rem 0 1.3rem; }
+.auth-flow .step-dots, #firstRun .step-dots { width: 100%; margin: 0rem 0 1rem; }
 #authForm, #authFields, #authFooter, .first-actions, .first-fields, #profileReminder:not([hidden]) { display: grid; gap: .75rem; }
 #authForm p:empty, #authFields:empty, #authFooter:empty, .first-fields:empty, .first-status:empty { display: none; }
-#authForm h2, #firstRun h2 { font-size: 1.55rem; line-height: 1.2; text-align: left; }
+#authForm h2 {
+    font-size: 1.55rem;
+    line-height: 1.2;
+    text-align: left;
+}
 #authForm :is(p,strong), #firstRun { overflow-wrap: anywhere; }
 #authForm p, .first-description, .first-fields small { color: var(--text-secondary); }
 .auth-field { display: grid; gap: .3rem; text-align: left; font-weight: 600; }
@@ -8404,3 +8408,239 @@ body.theme-dark-mode .auth-address { background: var(--bg-secondary); }
 #authVerificationHelp:not([hidden]) { display: grid; justify-items: center; }
 .auth-verification-links .auth-back, #authVerificationHelp .auth-back { color: var(--accent); }
 .auth-address strong { overflow-wrap: anywhere; }
+
+
+.welcome-features {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+}
+
+.welcome-feature {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    padding: 1.2rem 0.2rem;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.welcome-feature i {
+    font-size: 1.6rem;
+    color: var(--accent);
+}
+
+.welcome-feature span {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: inherit;
+}
+
+.gender-choices {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    margin: 0.5rem 0 ;
+}
+
+.gender-choice {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    padding: 1.3rem 0.5rem;
+    border-radius: 18px;
+    border: 2px solid rgba(128, 128, 128, 0.3);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.gender-choice img {
+    width: 90px;
+    height: 90px;
+    object-fit: contain;
+    border-radius: 50%;
+}
+
+.gender-choice span {
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.gender-choice[aria-pressed="true"] {
+    border-color: var(--accent);
+}
+
+.gender-check {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 1.15rem;
+    color: var(--accent);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.25s ease;
+}
+
+.gender-choice[aria-pressed="true"] .gender-check {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.gender-choice:active {
+    transform: scale(0.97);
+}
+
+.inventory-choices {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    margin: 0.5rem 0 1rem;
+}
+
+.inventory-choice {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 1.5rem 0.5rem;
+    border-radius: 18px;
+    border: 2px solid rgba(128, 128, 128, 0.3);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.inventory-icon {
+    font-size: 2rem;
+    color: var(--accent);
+}
+
+.inventory-choice span {
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.inventory-choice[aria-pressed="true"] {
+    border-color: var(--accent);
+}
+
+.inventory-check {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 1.15rem;
+    color: var(--accent);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.25s ease;
+}
+
+.inventory-choice[aria-pressed="true"] .inventory-check {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.inventory-choice:active {
+    transform: scale(0.97);
+}
+
+.pullup-icon {
+    display: block;
+    width: 36px;
+    height: 32px;
+    box-sizing: border-box;
+    border-top: 5px solid var(--accent);
+    border-left: 4px solid var(--accent);
+    border-right: 4px solid var(--accent);
+    border-radius: 4px 4px 0 0;
+}
+
+#firstRun {
+    opacity: 0;
+    transform: translateY(-60px) scale(0.95);
+    transition:
+        transform 0.6s cubic-bezier(0.4, 0, 0.6, 1),
+        opacity 0.6s ease,
+        display 0.6s allow-discrete,
+        overlay 0.6s allow-discrete;
+}
+
+#firstRun[open] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition:
+        transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 0.6s ease,
+        display 0.6s allow-discrete,
+        overlay 0.6s allow-discrete;
+}
+
+#firstRun::backdrop {
+    background: rgba(0, 0, 0, 0);
+    transition:
+        background 0.3s ease,
+        display 0.6s allow-discrete,
+        overlay 0.6s allow-discrete;
+}
+
+#firstRun[open]::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+@starting-style {
+    #firstRun[open] {
+        opacity: 0;
+        transform: translateY(60px) scale(0.95);
+    }
+
+    #firstRun[open]::backdrop {
+        background: rgba(0, 0, 0, 0);
+    }
+}
+
+.welcome-feature .welcome-stat {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: inherit;
+    white-space: nowrap;
+}
+
+.welcome-feature:has(.welcome-stat) {
+    gap: 0.5rem;
+    padding: 1.2rem 0.2rem;
+    min-width: 0;
+}
+
+.welcome-feature:has(.welcome-stat) i {
+    font-size: 1.5rem;
+    margin-bottom: 0.2rem;
+}
+
+.welcome-feature:has(.welcome-stat) span {
+    font-size: 0.75rem;
+    font-weight: 500;
+    opacity: 0.75;
+}
+
+@media (max-width: 380px) {
+    .welcome-feature .welcome-stat {
+        font-size: 1.05rem;
+    }
+
+    .welcome-feature:has(.welcome-stat) span {
+        font-size: 0.7rem;
+    }
+}
