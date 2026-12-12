@@ -32,7 +32,7 @@
 
     <!-- ★ Локальные стили — С ?v= для сброса кэша -->
     <link rel="stylesheet" href="style.css?v=auth-flow-1">
-    <link rel="stylesheet" href="inbox.css">
+    <link rel="stylesheet" href="inbox.css?v=3">
 </head>
 <body class="theme-red">
     <!-- ===== СТРАНИЦА: ТРЕНИРОВКИ ===== -->
@@ -40,7 +40,6 @@
         <main class="dashboard-container">
             <header class="dashboard-header">
                 <h1 class="dashboard-title">ТРЕНИРОВКИ</h1>
-                <button id="inboxBell" type="button" aria-label="Уведомления"><i class="fa-regular fa-bell"></i><span hidden></span></button>
             </header>
 
             <div class="tabs">
@@ -1682,13 +1681,15 @@
                 <button class="settings-action"><i class="fa-solid fa-chevron-right"></i></button>
             </div>
 -->
-            <div class="settings-item" id="notificationsSettingsItem" onclick="onEnableNotificationsClick()">
+            <div class="settings-item" id="notificationsSettingsItem">
     <div class="settings-icon"><i class="fa-solid fa-bell"></i></div>
     <div class="settings-info">
         <div class="settings-title">Уведомления</div>
         <div class="settings-desc" id="notificationsStatus">Проверяем статус…</div>
+        <button type="button" id="enablePush" hidden>Включить push</button>
     </div>
-    <button class="settings-action"><i class="fa-solid fa-chevron-right"></i></button>
+    <span id="inboxCount" hidden></span>
+    <button aria-label="Открыть уведомления" class="settings-action"><i class="fa-solid fa-chevron-right"></i></button>
 </div>
 
                         <div class="settings-item" onclick="openSupportModal()">
@@ -3614,17 +3615,25 @@
     <script src="workout-audio.js?v=volume1"></script>
     <script src="exercise-info.js"></script>
     <script src="push-notifications.js?v=inbox1"></script>
-    <dialog id="inbox" aria-labelledby="inboxTitle">
-        <header><button id="inboxBack" aria-label="Назад"><i class="fa-solid fa-chevron-left"></i></button>
-        <h2 id="inboxTitle" class="modal-title">Уведомления</h2>
-        <button id="inboxClear" aria-label="Очистить историю"><i class="fa-regular fa-trash-can"></i></button></header>
-        <div class="inbox-tabs"><button aria-pressed="true">Все</button><button aria-pressed="false">Непрочитанные</button></div>
-        <button id="inboxRead">Прочитать всё</button>
-        <div id="inboxStatus" role="status"></div>
-        <section id="inboxList"></section>
-        <footer>История за последние 30 дней</footer>
+    <dialog id="inbox" class="modal-content" aria-labelledby="inboxTitle">
+        <h2 id="inboxTitle" class="modal-title" tabindex="-1" autofocus>Уведомления</h2>
+        <div id="inboxStatus" class="modal-text" role="status"></div>
+        <section id="inboxList" class="scroll-wrapper-modal" aria-label="История уведомлений"></section>
+        <div class="modal-buttons">
+            <button id="inboxClear" class="btn btn-secondary" aria-label="Очистить историю" title="Очистить историю"><i class="fa-solid fa-trash-can"></i></button>
+            <button id="inboxRead" class="btn btn-secondary" aria-label="Прочитать все уведомления" title="Прочитать все уведомления"><i class="fa-solid fa-magnifying-glass"></i></button>
+            <button id="inboxClose" class="btn btn-primary">Закрыть</button>
+        </div>
     </dialog>
-    <script src="inbox.js"></script>
+    <dialog id="inboxConfirm" class="modal-content" aria-labelledby="clearTitle">
+        <h2 class="modal-title" id="clearTitle">Очистить историю?</h2>
+        <p class="modal-text">Все уведомления будут удалены из истории. Заявки и приглашения сохранятся.</p>
+        <div class="modal-buttons">
+            <button class="btn btn-secondary" id="clearCancel" autofocus>Отмена</button>
+            <button class="btn btn-danger" id="clearAccept">Очистить</button>
+        </div>
+    </dialog>
+    <script src="inbox.js?v=3"></script>
 
 <script>
 // =================== SERVICE WORKER ===================

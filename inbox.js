@@ -1,14 +1,14 @@
 (() => {
     'use strict';
     const $ = id => document.getElementById(id);
-    const panel = $('inbox'), bell = $('inboxBell'), list = $('inboxList');
-    const tabs = [...panel.querySelectorAll('.inbox-tabs button')];
+    const panel = $('inbox'), settings = $('notificationsSettingsItem'), list = $('inboxList');
+    const confirmation = $('inboxConfirm');
     const auth = firebase.auth(), db = firebase.firestore();
     const notes = db.collection('notifications');
     const month = 30 * 86400000;
     const time = v => v?.toMillis?.() || (v?.seconds * 1000) || new Date(v || 0).getTime() || 0;
     const text = v => typeof v === 'string' ? v.slice(0,1200) : '';
-    let connected, account, filter = false, busy = false;
+    let connected, account, busy = false;
     function supported() {
         return 'Notification' in window && 'serviceWorker' in navigator;
     }
@@ -18,7 +18,10 @@
             : Notification.permission === 'denied' ? 'Выключены в браузере'
             : Notification.permission !== 'granted' ? 'Выключены'
             : connected && connected === auth.currentUser?.uid ? 'Включены' : 'Разрешены · подключить устройство';
+        $('enablePush').hidden = !supported() || Notification.permission==='denied' ||
+            (Notification.permission==='granted' && connected===auth.currentUser?.uid);
     }
+    $('enablePush').onclick=e=>{e.stopPropagation();window.onEnableNotificationsClick();};
     window.updateNotificationsSettingsItem = status;
     window.onEnableNotificationsClick = async () => {
         if (!supported()) return showToast('На iPhone откройте SportApp с экрана «Домой». В других браузерах проверьте поддержку push.');
@@ -164,6 +167,7 @@
         if (uid && account?.uid===uid) return;
         account?.off.forEach(f=>f());
         account=null;
+        if(confirmation.open) confirmation.close();
         if(panel.open) panel.close();
         $('inboxStatus').textContent='';
         list.replaceChildren();
@@ -280,7 +284,7 @@
             write(a,r,{hidden:true,seen:true,body:''});
             render();
         };
-        button(item,'remove','×',remove).setAttribute('aria-label','Удалить из истории — '+title);
+        
         let x,y;
         item.onpointerdown=e=>{x=e.clientX;y=e.clientY;};
         item.onpointerup=e=>{
@@ -292,7 +296,7 @@
             const c=a.challenges.get(r.ref);
             const me=c?.participants?.find(p=>p.id===a.uid);
             if(c && me?.accepted===null && c.status==='pending')
-                button(el(box,'div','actions'),'','Ответить на вызов',()=>openEntry(a,r));
+                button(el(box,'div','actions'),'btn btn-primary','Ответить на вызов',()=>openEntry(a,r));
             else if(c) el(box,'small','',me?.accepted===false?'Вызов отклонён':c.status==='completed'?'Вызов завершён':me?.accepted?'Вызов принят':'Приглашение закрыто');
         }
         if(!['request','train'].includes(r.kind)) return;
@@ -303,27 +307,25 @@
         }
         const actions=el(box,'div','actions');
         for(const yes of [true,false])
-            button(actions,'',yes?'Принять':'Отклонить',()=>answer(a,r,yes)).disabled=busy;
+            button(actions,yes?'btn btn-primary':'btn btn-secondary',yes?'Принять':'Отклонить',()=>answer(a,r,yes)).disabled=busy;
     }
     function rows() {
         return [...(account?.rows.values()||[])].filter(r=>!r.hidden && live(r.at)).sort((a,b)=>b.at-a.at);
     }
     function render() {
         const all=rows(), count=all.filter(x=>!x.seen).length;
-        bell.lastElementChild.hidden=!count;
-        bell.lastElementChild.textContent=count>99?'99+':count;
-        bell.setAttribute('aria-label','Уведомления. Непрочитанных '+count);
+        $('inboxCount').hidden=!count;
+        $('inboxCount').textContent=count>99?'99+':count;
+        settings.querySelector('.settings-action').setAttribute('aria-label','Уведомления. Непрочитанных '+count);
         if(!panel.open) return;
         $('inboxRead').disabled=!count || busy;
         $('inboxClear').disabled=!all.length || busy;
-        tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===filter)));
         const top=list.scrollTop;
         list.replaceChildren();
         const today=new Date(),yesterday=new Date();
         yesterday.setDate(today.getDate()-1);
         let last='';
         for(const r of all) {
-            if(filter && r.seen) continue;
             const d=new Date(r.at),day=d.toDateString();
             if(last!==day) {
                 last=day;
@@ -331,26 +333,28 @@
             }
             card(account,r);
         }
-        if(!list.children.length) el(list,'p','',filter?'Все уведомления прочитаны':'Уведомлений пока нет');
+        if(!list.children.length) el(list,'p','','Уведомлений пока нет');
         list.scrollTop=top;
     }
-    tabs.forEach((b,i)=>b.onclick=()=>{filter=!!i;list.scrollTop=0;render();});
     $('inboxRead').onclick=()=>{for(const r of rows()) mark(account,r);render();};
-    $('inboxClear').onclick=()=>{
-        if(!confirm('Очистить всю историю уведомлений? Заявки и приглашения сохранятся.')) return;
+    $('inboxClear').onclick=()=>confirmation.showModal();
+    $('clearCancel').onclick=()=>confirmation.close();
+    $('clearAccept').onclick=()=>{
+        confirmation.close();
+        if (!account || !current(account)) return;
         for(const r of rows()) write(account,r,{hidden:true,seen:true,body:''});
         render();
     };
-    bell.onclick=()=>{
-        filter=false;
+    settings.onclick=()=>{
+        status();
         panel.showModal();
         render();
         list.scrollTop=0;
     };
     const canShow=Challenges._canShowChallengeModal;
     Challenges._canShowChallengeModal=function(...args){return !panel.open && canShow.apply(this,args);};
-    $('inboxBack').onclick=close;
-    panel.onclose=()=>{if(!document.querySelector('.modal-overlay-visible')) bell.focus({preventScroll:true});};
+    $('inboxClose').onclick=close;
+    panel.onclose=()=>{if(!document.querySelector('.modal-overlay-visible')) settings.querySelector('.settings-action').focus({preventScroll:true});};
     auth.onIdTokenChanged(start);
     window.addEventListener('foreground-push',({detail:p})=>{
         if(!account || !current(account)) return;

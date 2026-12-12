@@ -1,36 +1,36 @@
-#page-workouts .dashboard-header {position:relative;padding-inline:42px}
-#inboxBell,#inbox button {font:inherit;background:none;border:0;color:var(--accent);cursor:pointer}
-#inboxBell {position:absolute;right:0;top:50%;transform:translateY(-50%);width:40px;height:40px;font-size:21px}
-#inboxBell span {position:absolute;top:0;right:0;background:var(--accent);color:white;font:bold 11px/18px sans-serif;min-width:18px;border-radius:20px;padding:0 4px}
 #notificationsSettingsItem {display:flex!important}
-#inbox {--ink:var(--dark);--card:var(--white);--dim:#64748b;border:none;border-radius:20px;background:var(--bg-primary,#f6f7fa);color:var(--ink);padding:16px;margin:auto;width:min(100%,520px);max-width:100%;height:min(90dvh,800px);max-height:100dvh;overscroll-behavior:contain}
-body.theme-dark-mode #inbox {--card:var(--bg-secondary);--ink:#f8fafc;--dim:#adbcd1}
-#inbox::backdrop {background:#0f172a70}
-#inbox[open] {display:flex;flex-direction:column;animation:inbox-in .2s ease-out}
-@keyframes inbox-in {from {opacity:0;transform:translateY(12px)}}
-#inbox header,.inbox-tabs,#inbox article,#inbox .actions {display:flex;align-items:center;gap:8px}
-#inbox header {justify-content:space-between}
-#inboxTitle {margin:0}
-#inbox button {padding:8px;font-size:14px;font-weight:600}
-#inbox header button {font-size:18px;width:40px;height:40px}
+#enablePush {background:none;border:0;color:var(--accent);font:inherit;font-size:.8rem;cursor:pointer}
+#inboxCount {background:var(--accent);color:var(--white);border-radius:1rem;padding:.1rem .45rem;font-size:.75rem;font-weight:600}
+body:has(#inbox[open]) {overflow:hidden}
+#inbox,#inboxConfirm {
+    margin:auto;border:0;max-height:90dvh;overflow:hidden;
+    opacity:1;transform:none;color:var(--dark);
+}
+#inbox[open],#inboxConfirm[open] {display:flex;flex-direction:column;animation:inbox-in .25s ease-out}
+#inbox::backdrop,#inboxConfirm::backdrop {background:rgba(0,0,0,.5)}
+body.theme-dark-mode :is(#inbox,#inboxConfirm) {color:var(--light);box-shadow:var(--shadow-float-dark)}
+body.theme-dark-mode :is(#inbox,#inboxConfirm)::backdrop {background:rgba(0,0,0,.7)}
+@keyframes inbox-in {from {opacity:0;transform:translateY(24px) scale(.97)}}
+#inboxStatus:empty {display:none}
+#inboxList {min-height:0;max-height:min(380px,52dvh);overscroll-behavior:contain;text-align:left;scroll-behavior:auto}
+#inboxList h3,#inboxList time,#inboxList small,#inboxList>p {font-size:.8rem;color:var(--slate)}
+body.theme-dark-mode #inboxList :is(h3,time,small,p) {color:var(--text-primary)}
+#inboxList h3 {margin:.5rem .25rem;font-weight:600}
+#inboxList h3:first-child {margin-top:0}
+#inboxList>p {text-align:center;padding:1.5rem 0}
+#inboxList article {display:flex;align-items:flex-start;gap:.5rem;background:var(--white);border-radius:12px;padding:.65rem;touch-action:pan-y}
+body.theme-dark-mode #inboxList article {background:var(--bg-secondary)}
+#inboxList article+article {margin-top:.5rem}
+#inboxList .unseen {box-shadow:inset 3px 0 var(--accent)}
+#inboxList .symbol {display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:10px;font-size:.9rem;color:var(--accent);background:var(--accent-light)}
+body.theme-dark-mode #inboxList .symbol {background:var(--accent-dark)}
+#inboxList article>div {min-width:0;flex:1}
+#inboxList .entry {width:100%;display:block;border:0;background:none;color:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer;font:inherit;font-size:.85rem;line-height:1.4;padding:0}
+#inboxList .entry span {display:block;margin:.2rem 0;font-size:.8rem}
+#inboxList .actions {display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap}
+#inboxList .actions button {flex:1}
+#inbox .modal-buttons {margin-top:1rem;flex:none}
+#inbox .modal-buttons .btn {height:36px}
+#inbox .modal-buttons .btn-secondary {flex:0 0 36px;width:36px;font-size:.9rem}
 #inbox button:disabled {opacity:.45;cursor:default}
-.inbox-tabs {background:var(--card);border-radius:14px;padding:4px;margin-top:12px}
-#inbox .inbox-tabs button {flex:1;color:var(--dim);border-radius:11px}
-#inbox button[aria-pressed=true],#inbox .actions button:first-child {background:var(--accent);color:white}
-#inboxRead {align-self:flex-end}
-#inboxList {overflow:auto;flex:1;overscroll-behavior:contain}
-#inboxList h3,#inbox footer,#inboxStatus,#inbox time,#inbox small {font-size:13px;font-weight:500;color:var(--dim)}
-#inboxList h3 {margin:10px 4px}
-#inbox article {border-radius:16px;background:var(--card);padding:10px 6px 10px 12px;margin-bottom:8px;touch-action:pan-y;align-items:flex-start}
-#inbox article.unseen {box-shadow:inset 3px 0 var(--accent)}
-#inbox .symbol {display:grid;place-items:center;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);width:36px;height:36px;border-radius:12px;flex-shrink:0}
-#inbox article>div {min-width:0;flex:1}
-#inbox .entry {color:var(--ink);display:block;text-align:left;width:100%;padding:0;overflow-wrap:anywhere;line-height:1.45}
-#inbox .entry span {display:block;font-weight:400;margin:4px 0}
-#inbox .remove {color:var(--dim);padding:4px 8px}
-#inbox .actions {flex-wrap:wrap;margin-top:8px}
-#inbox .actions button {border-radius:10px}
-#inbox footer,#inboxStatus,#inboxList>p {text-align:center}
-#inbox footer {padding-top:12px}
-#inboxList>p {margin:20% auto;color:var(--dim)}
-@media(max-width:540px){#inbox {height:100dvh;border-radius:0;padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))}}
+#inboxTitle:focus {outline:none}
