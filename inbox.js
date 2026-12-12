@@ -273,12 +273,15 @@
     function card(a,r) {
         const item=el(list,'article',r.seen?'':'unseen');
         const [icon,title]=types[r.kind];
-        el(item,'i','symbol fa-solid fa-'+icon);
         const box=el(item,'div','');
         const main=button(box,'entry','',()=>openEntry(a,r));
-        el(main,'strong','',title);
-        el(main,'span','',text(r.body));
-        el(main,'time','',new Date(r.at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+        const header=el(main,'span','entry-head');
+        el(header,'i','symbol fa-solid fa-'+icon).setAttribute('aria-hidden','true');
+        const meta=el(header,'span','entry-meta');
+        el(meta,'strong','',title);
+        const sent=new Date(r.at);
+        el(meta,'time','',sent.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})).dateTime=sent.toISOString();
+        el(main,'span','entry-body',text(r.body));
         const remove=()=>{
             if(busy) return;
             write(a,r,{hidden:true,seen:true,body:''});
@@ -314,8 +317,7 @@
     }
     function render() {
         const all=rows(), count=all.filter(x=>!x.seen).length;
-        $('inboxCount').hidden=!count;
-        $('inboxCount').textContent=count>99?'99+':count;
+        $('inboxCount').textContent=count ? 'Новых: '+count : 'Новых нет';
         settings.querySelector('.settings-action').setAttribute('aria-label','Уведомления. Непрочитанных '+count);
         if(!panel.open) return;
         $('inboxRead').disabled=!count || busy;

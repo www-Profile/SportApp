@@ -32,7 +32,7 @@
 
     <!-- ★ Локальные стили — С ?v= для сброса кэша -->
     <link rel="stylesheet" href="style.css?v=auth-flow-1">
-    <link rel="stylesheet" href="inbox.css?v=3">
+    <link rel="stylesheet" href="inbox.css?v=4">
 </head>
 <body class="theme-red">
     <!-- ===== СТРАНИЦА: ТРЕНИРОВКИ ===== -->
@@ -1685,10 +1685,9 @@
     <div class="settings-icon"><i class="fa-solid fa-bell"></i></div>
     <div class="settings-info">
         <div class="settings-title">Уведомления</div>
-        <div class="settings-desc" id="notificationsStatus">Проверяем статус…</div>
+        <div class="settings-desc"><span id="notificationsStatus">Проверяем статус…</span> · <span id="inboxCount" aria-live="polite"></span></div>
         <button type="button" id="enablePush" hidden>Включить push</button>
     </div>
-    <span id="inboxCount" hidden></span>
     <button aria-label="Открыть уведомления" class="settings-action"><i class="fa-solid fa-chevron-right"></i></button>
 </div>
 
@@ -3633,7 +3632,7 @@
             <button class="btn btn-danger" id="clearAccept">Очистить</button>
         </div>
     </dialog>
-    <script src="inbox.js?v=3"></script>
+    <script src="inbox.js?v=4"></script>
 
 <script>
 // =================== SERVICE WORKER ===================

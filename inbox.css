@@ -1,14 +1,15 @@
 #notificationsSettingsItem {display:flex!important}
 #enablePush {background:none;border:0;color:var(--accent);font:inherit;font-size:.8rem;cursor:pointer}
-#inboxCount {background:var(--accent);color:var(--white);border-radius:1rem;padding:.1rem .45rem;font-size:.75rem;font-weight:600}
+#notificationsSettingsItem .settings-desc {white-space:normal;overflow-wrap:anywhere}
+#inboxCount {white-space:nowrap}
 body:has(#inbox[open]) {overflow:hidden}
 #inbox,#inboxConfirm {
-    margin:auto;border:0;max-height:90dvh;overflow:hidden;
+    margin:auto;border:1.5px solid var(--light-grey);box-shadow:var(--shadow-float);max-height:90dvh;overflow:hidden;
     opacity:1;transform:none;color:var(--dark);
 }
 #inbox[open],#inboxConfirm[open] {display:flex;flex-direction:column;animation:inbox-in .25s ease-out}
 #inbox::backdrop,#inboxConfirm::backdrop {background:rgba(0,0,0,.5)}
-body.theme-dark-mode :is(#inbox,#inboxConfirm) {color:var(--light);box-shadow:var(--shadow-float-dark)}
+body.theme-dark-mode :is(#inbox,#inboxConfirm) {color:var(--light);border-color:var(--border-color);box-shadow:var(--shadow-float-dark)}
 body.theme-dark-mode :is(#inbox,#inboxConfirm)::backdrop {background:rgba(0,0,0,.7)}
 @keyframes inbox-in {from {opacity:0;transform:translateY(24px) scale(.97)}}
 #inboxStatus:empty {display:none}
@@ -18,15 +19,18 @@ body.theme-dark-mode #inboxList :is(h3,time,small,p) {color:var(--text-primary)}
 #inboxList h3 {margin:.5rem .25rem;font-weight:600}
 #inboxList h3:first-child {margin-top:0}
 #inboxList>p {text-align:center;padding:1.5rem 0}
-#inboxList article {display:flex;align-items:flex-start;gap:.5rem;background:var(--white);border-radius:12px;padding:.65rem;touch-action:pan-y}
+#inboxList article {background:var(--white);border-radius:12px;padding:.65rem;touch-action:pan-y}
 body.theme-dark-mode #inboxList article {background:var(--bg-secondary)}
 #inboxList article+article {margin-top:.5rem}
 #inboxList .unseen {box-shadow:inset 3px 0 var(--accent)}
 #inboxList .symbol {display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:10px;font-size:.9rem;color:var(--accent);background:var(--accent-light)}
 body.theme-dark-mode #inboxList .symbol {background:var(--accent-dark)}
-#inboxList article>div {min-width:0;flex:1}
 #inboxList .entry {width:100%;display:block;border:0;background:none;color:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer;font:inherit;font-size:.85rem;line-height:1.4;padding:0}
-#inboxList .entry span {display:block;margin:.2rem 0;font-size:.8rem}
+#inboxList .entry-head {display:flex;align-items:center;gap:.6rem}
+#inboxList .entry-meta {display:flex;flex-direction:column;min-width:0}
+#inboxList .entry-meta time {font-size:.7rem}
+#inboxList .entry-body {display:block;margin-top:.5rem;font-size:.8rem}
+#inboxList small {display:block;margin-top:.4rem}
 #inboxList .actions {display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap}
 #inboxList .actions button {flex:1}
 #inbox .modal-buttons {margin-top:1rem;flex:none}
