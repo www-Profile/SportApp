@@ -6178,6 +6178,7 @@ body.theme-dark-mode .upload-zone-placeholder .upload-zone-text {
     font-variant-numeric: tabular-nums;
     line-height: 1;
     white-space: nowrap;
+    padding-right: 0.3rem;
 }
 
 .session-pause-btn {
@@ -8613,4 +8614,127 @@ body.theme-dark-mode .auth-address { background: var(--bg-secondary); }
     .welcome-feature:has(.welcome-stat) span {
         font-size: 0.7rem;
     }
+}
+
+/* ==================== НАСТРОЙКИ ЗВУКА ==================== */
+
+#profileSound {
+    width: calc(100% - 2rem);
+    font: inherit;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+#profileSound .settings-info span {
+    display: block;
+}
+
+#sessionSound,
+#soundPanel button:not(.btn) {
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    font: inherit;
+}
+
+#sessionSound {
+    position: absolute;
+    right: calc(100% + 0px);
+    width: 30px;
+    height: 30px;
+    font-size: 0.8rem;
+}
+
+#soundPanel {
+    z-index: 100000;
+}
+
+#soundPanel .modal-content {
+    max-width: 410px;
+    max-height: 88dvh;
+}
+
+/* Строки настроек */
+
+.sound-row {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    align-items: center;
+    text-align: left;
+    font-size: 1rem;
+    margin: 10px 0;
+    color: var(--dark);
+}
+
+.sound-row button {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+}
+
+.sound-row output {
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Ползунки громкости */
+
+.sound-row input {
+    grid-column: 1 / -1;
+    width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
+    height: 5px;
+    background: linear-gradient(
+        to right,
+        var(--accent) 0%,
+        var(--accent) var(--progress, 0%),
+        var(--light-grey) var(--progress, 0%),
+        var(--light-grey) 100%
+    );
+    border-radius: 10px;
+    margin: 8px 0;
+    cursor: pointer;
+}
+
+.sound-row input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.sound-row input::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+/* Кнопки */
+
+#soundReset {
+    padding: 10px;
+}
+
+#soundDone {
+    width: 100%;
+}
+
+/* Компактная модалка во время тренировки */
+
+#soundPanel.sound-quick :is(
+    .sound-row:not(:first-child),
+    #soundReset,
+    .modal-text
+) {
+    display: none;
 }

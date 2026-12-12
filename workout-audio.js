@@ -68,6 +68,7 @@
     function refresh() {
         for (const {key, input, output, mute} of controls) {
             input.value = levels[key];
+            input.style.setProperty('--progress', levels[key] + '%');
             output.textContent = levels[key] + '%';
             mute.firstChild.className = icon(levels[key]);
             mute.setAttribute('aria-label', (levels[key] ? 'Выключить звук — ' : 'Включить звук — ') + labels[key]);
