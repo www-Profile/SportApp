@@ -31,6 +31,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isAuth();
       allow create: if isOwner(uid) && request.resource.data.get('premium', false) == false;
+      // Existing profiles may initialize a missing flag once, only to false.
+      allow update: if isOwner(uid)
+        && !('premium' in resource.data)
+        && request.resource.data.premium == false
+        && changedOnly(['premium']);
       allow update: if (isOwner(uid) && changedOnly([
         'displayName','avatar','gender','inventory','settings','layouts','totalXp','achievements','streakDays',
         'tutorialCompleted','friendsHistoryVisible','achievementsVisible','lastSeenAt','blocksState',
