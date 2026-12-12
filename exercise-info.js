@@ -51,10 +51,10 @@
     body.theme-dark-mode #musclesHintModal [data-level="Средний"]{color:#ffcb78}
     body.theme-dark-mode #musclesHintModal [data-level="Продвинутый"]{color:#ffa3a8}
     #musclesHintModal .ei-errors{padding-left:18px;margin:0}
-    #musclesHintModal .ei-errors li::marker{color:var(--accent)}
+    #musclesHintModal :is(.ei-errors li,.ei-breath,.ei-progress)::marker{color:var(--accent)}
     #musclesHintModal .ei-errors li+li{margin-top:9px}
-    #musclesHintModal :is(.ei-breath,.ei-progress){margin:0 0 9px}
-    #musclesHintModal .ei-breath strong{color:var(--dark)}
+    #musclesHintModal :is(.ei-breath,.ei-progress){display:list-item;list-style:disc outside;margin:0 0 9px 18px}
+    #musclesHintModal .ei-breath strong{color:var(--dark);font-weight:inherit}
     #musclesHintModal :is(.ei-errors,.ei-progress,.ei-breath,.ei-step span){line-height:1.5}
     #musclesHintModal .ei-step span{padding-top:4px;min-width:0}
     #musclesHintModal td{overflow-wrap:anywhere}
