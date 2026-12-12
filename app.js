@@ -196,7 +196,8 @@ profile(tab) {
         target.classList.add('profile-tab-content-active');
     }
     if (tab === 'friends') {
-        setTimeout(() => renderFriendsInProfile(), 100);
+        clearTimeout(this.friendsRenderTimer);
+        this.friendsRenderTimer = setTimeout(() => renderFriendsInProfile(), 100);
 
         // ★★★ ДОБАВЬ ЭТИ 3 СТРОКИ ★★★
         if (typeof startChallengesListener === 'function') {
@@ -1964,32 +1965,7 @@ function applyStatsTab(tab) { TabManager.stats(tab); activeStatsTab = tab; }
 function applyWorkoutsTab(tab) { TabManager.workouts(tab); activeWorkoutsTab = tab; }
 function switchProfileTab(tab) {
     TabManager.profile(tab);
-    activeProfileTab = tab;
-    
-    // Обновляем UI
-    const profileTabs = document.querySelectorAll('.profile-tab-btn');
-    profileTabs.forEach(btn => {
-        btn.classList.toggle('tab-btn-active', btn.dataset.tab === tab);
-    });
-    const contents = document.querySelectorAll('.profile-tab-content');
-    contents.forEach(content => {
-        content.classList.remove('profile-tab-content-active');
-    });
-    const target = document.getElementById('profileTab-' + tab);
-    if (target) {
-        target.classList.add('profile-tab-content-active');
-    }
-if (tab === 'friends') {
-    setTimeout(() => {
-        renderFriendsInProfile();
-        setTimeout(() => renderFriendsHistory(), 300);
-    }, 100);
-}
-    
-    // ★★★ ОБНОВЛЯЕМ ВИДИМОСТЬ КНОПКИ РЕДАКТИРОВАНИЯ ДРУЗЕЙ ★★★
     updateFriendsEditButtonVisibility();
-    
-    TabManager.save();
 }
 function loadTabsState() { TabManager.load(); }
 function saveTabsState() { TabManager.save(); }
@@ -6844,7 +6820,11 @@ syncSaveToFirestore('prevLevel', currentLevel.id);
     }
     localStorage.setItem(LAST_VISIT_KEY, String(Date.now()));
     initProfileBlocks();
-    switchProfileTab(activeProfileTab);
+    if (!document.getElementById('profileTab-' + activeProfileTab)?.classList.contains('profile-tab-content-active')) {
+        switchProfileTab(activeProfileTab);
+    } else {
+        updateFriendsEditButtonVisibility();
+    }
 
     await loadFriendsHistoryVisibilityFromProfile();
 
@@ -6951,6 +6931,10 @@ firebase.auth().onAuthStateChanged(user => {
 
 async function initializeAccount(user) {
     if (user && initializingUid === user.uid) return;
+    if (historyOwner && historyOwner !== user?.uid) {
+        historyJob = historyMarkup = historyOwner = null;
+        document.getElementById('friendsHistoryContainer')?.replaceChildren();
+    }
     const generation = ++accountGeneration;
     const current = () => generation === accountGeneration && firebase.auth().currentUser?.uid === user?.uid;
     const bottomNav = document.getElementById('bottomNav');
@@ -7619,6 +7603,7 @@ async function getFriendsList() {
 
 // =================== РЕНДЕР ДРУЗЕЙ В ПРОФИЛЕ (ИСПРАВЛЕННЫЙ) ===================
 async function renderFriendsInProfile() {
+    const owner = firebase.auth().currentUser?.uid;
     const searchBtn = document.getElementById('searchFriendBtn') || document.getElementById('searchBtn');
     const searchInput = document.getElementById('searchInput');
     const resultsDiv = document.getElementById('searchResults');
@@ -7754,7 +7739,7 @@ friendsHtml = friends.data.map(f => {
     if (friendsDiv) friendsDiv.innerHTML = friendsHtml;
     // ★★★ БОЛЬШЕ НЕ СКРЫВАЕМ БЛОК ★★★
     // Просто рендерим историю с учётом видимости
-    setTimeout(() => renderFriendsHistory(), 300);
+    if (owner && owner === firebase.auth().currentUser?.uid) renderFriendsHistory(friends);
 }
 
 // ===================ОТКРЫТИЕ ПРОФИЛЯ ЗАЯВКИ ===================
@@ -8987,7 +8972,6 @@ action: async () => {
         text: 'Добавляйте друзей, следите за их прогрессом и приглашайте их на совместные тренировки. После занятия можно сравнить результаты всех участников.',
         action: () => {
             switchProfileTab('friends');
-            renderFriendsInProfile();
         }
     },
     {
@@ -10909,6 +10893,12 @@ if (navItem) {
             switchStatsTab(tab);   // ← ИСПОЛЬЗУЕМ switchStatsTab ВМЕСТО TabManager.stats
         } else if (page.id === 'page-profile') {
             TabManager.profile(tab);
+            if (tab === 'friends') {
+                // The tab already loads the list, requests and history.
+                loadWorldLeaderboard();
+                loadFriendsLeaderboard();
+                return;
+            }
         }
         
         // ★★★ ОБНОВЛЯЕМ УВЕДОМЛЕНИЯ ★★★
@@ -15009,12 +14999,12 @@ let selectedFriendForHistory = 'all';
 let tempSelectedFriendForHistory = 'all';
 
 /*** Получить историю тренировок всех друзей (с учётом их настроек видимости)*/
-async function getFriendsWorkoutHistory() {
+async function getFriendsWorkoutHistory(friends) {
     const user = await getFirebaseUser();
     if (!user) return { success: false, error: 'Не авторизован' };
     
     try {
-        const friendsResult = await getFriendsList();
+        const friendsResult = friends || await getFriendsList();
         if (!friendsResult.success || friendsResult.data.length === 0) {
             return { success: true, data: [] };
         }
@@ -15211,11 +15201,30 @@ function applyFriendHistoryFilter() {
     renderFriendsHistory();
 }
 
-async function renderFriendsHistory() {
+let historyJob = null;
+let historyOwner = null;
+let historyMarkup = null;
+
+function renderFriendsHistory(friends) {
     const container = document.getElementById('friendsHistoryContainer');
     if (!container) return;
+    const owner = firebase.auth().currentUser?.uid;
+    if (!owner || historyOwner !== owner) {
+        historyOwner = owner;
+        historyJob = historyMarkup = null;
+        container.replaceChildren();
+    }
+    if (!owner) return;
+    if (isFriendsHistoryVisible() && historyJob) return historyJob;
+
+    function display(html) {
+        if (historyMarkup !== html) container.innerHTML = html;
+        historyMarkup = html;
+    }
     
     if (!isFriendsHistoryVisible()) {
+        historyJob = null;
+        historyMarkup = null;
         container.innerHTML = `
             <div class="empty-state">
                 <span class="empty-icon">🔒</span>
@@ -15226,14 +15235,20 @@ async function renderFriendsHistory() {
         return;
     }
     
-    container.innerHTML = Skeleton.historyRowList(4);
-    
-    try {
-        // ★★★ ПОЛУЧАЕМ ТРЕНИРОВКИ ДРУЗЕЙ ★★★
-        const workoutsResult = await getFriendsWorkoutHistory();
-        // ★★★ ПОЛУЧАЕМ СОБЫТИЯ ДРУЗЕЙ (LVL И ДОСТИЖЕНИЯ) ★★★
-        const eventsResult = await getFriendsEvents();
-        
+    const ready = historyMarkup !== null;
+    if (!ready) container.innerHTML = Skeleton.historyRowList(4);
+    const valid = () => historyJob === job && owner === firebase.auth().currentUser?.uid && isFriendsHistoryVisible();
+    const job = Promise.resolve().then(async () => {
+        const shared = friends || await getFriendsList();
+        if (!valid()) return;
+        if (!shared.success) throw new Error('Не удалось получить друзей');
+        const [workoutsResult, eventsResult] = await Promise.all([
+            getFriendsWorkoutHistory(shared), getFriendsEvents(shared)
+        ]);
+        if (!valid()) return;
+        if ((!workoutsResult.success || !eventsResult.success) && ready) return;
+        if (!workoutsResult.success && !eventsResult.success) throw new Error('История недоступна');
+
         // Объединяем и сортируем
         let allItems = [];
         
@@ -15280,13 +15295,13 @@ async function renderFriendsHistory() {
             const friendName = selectedFriendForHistory !== 'all' 
                 ? 'у этого друга' 
                 : 'у ваших друзей';
-            container.innerHTML = `
+            display(`
                 <div class="empty-state">
                     <span class="empty-icon">📋</span>
                     <h3 class="empty-title">Нет активности</h3>
                     <p class="empty-text">Пока нет активности ${friendName}.</p>
                 </div>
-            `;
+            `);
             return;
         }
         
@@ -15377,17 +15392,17 @@ if (currentFriend !== '') {
     html += `</div></div>`; // Закрываем events и group
 }
 
-container.innerHTML = html;
-        
-        container.innerHTML = html;
-        
-    } catch (error) {
+        display(html);
+    }).catch(error => {
         console.error('Ошибка рендера истории друзей:', error);
-        container.innerHTML = `<div style="text-align:center;color:#EF4444;padding:1rem;">Ошибка загрузки</div>`;
-    }
+        if (valid() && !ready) container.textContent = 'Ошибка загрузки';
+    }).finally(() => {
+        if (historyJob === job) historyJob = null;
+    });
+    historyJob = job;
+    return job;
 }
 
-// Добавьте эту функцию для обновления истории после завершения тренировки
 function refreshFriendsHistory() {
     const friendsTab = document.getElementById('profileTab-friends');
     if (friendsTab && friendsTab.classList.contains('profile-tab-content-active')) {
@@ -15547,12 +15562,12 @@ async function getUserEvents(userId, limit = 30) {
 /**
  * Получить события для всех друзей
  */
-async function getFriendsEvents() {
+async function getFriendsEvents(friends) {
     const user = await getFirebaseUser();
     if (!user) return { success: false, error: 'Не авторизован' };
     
     try {
-        const friendsResult = await getFriendsList();
+        const friendsResult = friends || await getFriendsList();
         if (!friendsResult.success || friendsResult.data.length === 0) {
             return { success: true, data: [] };
         }
