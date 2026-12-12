@@ -6720,6 +6720,10 @@ body.theme-dark-mode .pwa-banner-close:active {
     white-space: nowrap;
 }
 
+body.theme-dark-mode  .changelog-version-date {
+    color: var(--text-secondary);
+}
+
 .changelog-version-title {
     font-size: 0.9rem;
     font-weight: 700;
