@@ -1552,6 +1552,7 @@ body.theme-dark-mode .friend-itemMOD.selected {
     background: var(--white);
     border-radius: 12px;
     box-shadow: var(--shadow-card);
+    border: 1.5px solid var(--light-grey);
 }
 
 .empty-icon { font-size: 2.5rem; display: block; }
@@ -3439,6 +3440,7 @@ body.theme-dark-mode .item-card.current-user { border-color: var(--accent); }
 body.theme-dark-mode .empty-state { 
     background: var(--bg-secondary); 
     box-shadow: var(--shadow-card-dark);
+    border: 1.5px solid var(--border-color);
 }
 body.theme-dark-mode .empty-title { color: var(--text-primary); }
 body.theme-dark-mode .empty-text { color: var(--text-secondary); }
