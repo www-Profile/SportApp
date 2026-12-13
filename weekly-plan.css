@@ -1,0 +1,207 @@
+#weeklyPlan,
+#planModal {
+    --wp-edge: var(--light-grey);
+    --wp-bg: var(--white);
+    --wp-text: var(--dark);
+    --wp-soft: color-mix(in srgb, var(--accent) 10%, var(--wp-bg));
+    color: var(--wp-text);
+    font-size: 0.8rem;
+}
+body.theme-dark-mode :is(#weeklyPlan, #planModal) {
+    --wp-edge: var(--border-color);
+    --wp-bg: var(--bg-secondary);
+    --wp-text: var(--text-primary);
+}
+#weeklyPlan[hidden],
+#planModal [hidden] {
+    display: none;
+}
+#weeklyPlan:not(.open) #planBody {
+    visibility: hidden;
+}
+#planBody,
+#planModal .modal-content {
+    border-radius: 14px;
+    background: var(--wp-bg);
+    box-shadow: var(--shadow-card);
+}
+#weeklyPlan.open #planBody,
+#planModal .modal-content {
+    padding: 0.65rem 0.8rem 0.8rem;
+    border: 1.5px solid var(--wp-edge);
+}
+body.theme-dark-mode :is(#planBody, #planModal .modal-content) {
+    box-shadow: var(--shadow-card-dark);
+}
+#planModal .modal-content {
+    max-width: 410px;
+    padding: 1rem;
+}
+.wp-line,
+.wp-actions,
+.wp-workout {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 34px;
+    text-align: left;
+}
+.wp-line span,
+.wp-workout span {
+    overflow-wrap: anywhere;
+}
+.wp-line > :first-child:not(input),
+.wp-workout span:first-child {
+    flex: 1;
+}
+.wp-line input {
+    accent-color: var(--accent);
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+}
+.wp-actions {
+    margin-top: 0.7rem;
+}
+.wp-actions button {
+    flex: 1;
+}
+.wp-icon,
+.wp-day,
+.wp-workout {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    color: var(--accent);
+    padding: 0;
+}
+.wp-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+#planBody progress {
+    display: block;
+    width: 100%;
+    height: 5px;
+    border: none;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--wp-edge);
+    accent-color: var(--accent);
+}
+#planBody progress::-webkit-progress-bar {
+    background: var(--wp-edge);
+}
+#planBody progress::-webkit-progress-value {
+    background: var(--accent);
+    border-radius: 8px;
+}
+.wp-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: clamp(4px, 1.3vw, 9px);
+    margin: 0.65rem auto 0.3rem;
+    max-width: 490px;
+    text-align: center;
+}
+.wp-grid > span {
+    font-size: 0.73rem;
+    font-weight: 600;
+}
+.wp-grid .wp-accent {
+    color: var(--accent);
+}
+.wp-day {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    width: 100%;
+    min-width: 0;
+    border: 1.5px solid var(--wp-edge);
+    border-radius: 10px;
+    font-size: 0.9rem;
+    transition:
+        background 0.18s,
+        border-color 0.18s;
+}
+.wp-day[aria-current] {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+.wp-day[aria-pressed='true'] {
+    background: var(--wp-soft);
+}
+.wp-day[aria-pressed='true']:not([aria-current]) {
+    border-style: dashed;
+    border-color: var(--accent);
+}
+.wp-day img {
+    width: 67%;
+    height: 67%;
+    object-fit: contain;
+    position: absolute;
+}
+.wp-day .fa-moon {
+    color: var(--slate);
+}
+.wp-day small,
+.wp-mark {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    min-width: 15px;
+    height: 15px;
+    border-radius: 8px;
+    color: white;
+    font-size: 10px;
+    background: var(--accent);
+    top: -4px;
+    right: -3px;
+}
+.wp-mark {
+    top: auto;
+    bottom: -3px;
+    left: -3px;
+    right: auto;
+}
+.wp-ok {
+    background: #198754;
+}
+.wp-miss {
+    background: var(--danger, #d33);
+}
+.wp-heading {
+    margin: 0.5rem 0 0.2rem;
+    font-size: 0.88rem;
+}
+.wp-workout {
+    width: 100%;
+    border-top: 1px solid var(--wp-edge);
+    padding: 0.45rem 0;
+}
+.wp-workout span:first-child {
+    color: var(--wp-text);
+    font-weight: 600;
+}
+.wp-field {
+    display: block;
+    text-align: left;
+    margin: 0.75rem 0;
+    font-weight: 600;
+}
+.wp-field select,
+.wp-field input {
+    display: block;
+    width: 100%;
+    margin-top: 0.3rem;
+    border: 1.5px solid var(--wp-edge);
+    background: var(--wp-bg);
+    color: var(--wp-text);
+    padding: 0.55rem;
+    border-radius: 10px;
+    font: inherit;
+}

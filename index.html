@@ -34,6 +34,7 @@
 
     <!-- ★ Локальные стили — С ?v= для сброса кэша -->
     <link rel="stylesheet" href="style.css?v=auth-flow-1">
+    <link rel="stylesheet" href="weekly-plan.css">
     <link rel="stylesheet" href="inbox.css">
     <link rel="stylesheet" href="devices.css">
 </head>
@@ -56,6 +57,13 @@
     </div>
 </div>
 
+            <section id="weeklyPlan" class="section-block open" data-block-id="weekly-plan" hidden>
+                <div class="section-header">
+                    <h2 class="section-title">План тренировок</h2>
+                    <button class="section-toggle" aria-label="Свернуть или развернуть план"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+                <div class="section-body" id="planBody"></div>
+            </section>
             <div id="tab-ready" class="tab-content tab-content-active">
                 <div id="workoutsBlocksContainer">
                     <!-- Блок: Силовые -->
@@ -3660,6 +3668,10 @@
     <script defer src="challenge-sync.js"></script>
     <script defer src="inbox.js"></script>
     <script defer src="devices.js"></script>
+    <div class="modal-overlay" id="planModal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="planTitle">
+        <div class="modal-content"></div>
+    </div>
+    <script defer src="js/weekly-plan.js"></script>
     <script defer src="app.js"></script>
 </body>
 </html>

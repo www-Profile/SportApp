@@ -1,5 +1,5 @@
 // Параметры приглашений и коды входа не должны попадать в кеш.
-const CACHE_STATIC = 'sportapp-v28-static';
+const CACHE_STATIC = 'sportapp-v29-static';
 const PRECACHE_URLS = [
     "./",
     "./index.html",
@@ -62,6 +62,8 @@ const PRECACHE_URLS = [
     "./challenge-sync.js",
     "./inbox.js",
     "./devices.js",
+    "./weekly-plan.css",
+    "./js/weekly-plan.js",
     "./app.js"
 ];
 self.addEventListener('install', event => {

@@ -93,7 +93,9 @@ async function syncSaveToFirestore(fieldName, value) {
             .firestore()
             .collection(collection)
             .doc(user.uid)
-            .update({ [fieldName]: value });
+            .update(fieldName === 'settings' && value && typeof value === 'object'
+                ? Object.fromEntries(Object.entries(value).map(([key, item]) => ['settings.' + key, item]))
+                : { [fieldName]: value });
     } catch (error) {
         console.warn('Изменения не синхронизированы', error.code);
     }
@@ -313,6 +315,7 @@ async function saveWorkoutToFirestore(userId, workoutData) {
                 createdAt: firebase.firestore.FieldValue.serverTimestamp()
             });
         Cache.clearWorkouts(userId); // ← инвалидация
+        window.dispatchEvent(new CustomEvent('weekly-saved', { detail: { uid: userId, workout: { ...workoutData, id: docRef.id } } }));
         return { success: true, id: docRef.id };
     } catch (error) {
         console.error('Ошибка сохранения тренировки:', error);
@@ -354,6 +357,7 @@ async function getUserWorkoutsFromFirestore(userId, options = {}) {
             const query = firebase.firestore().collection('workouts').where('userId', '==', userId);
             await scanPages(query.orderBy('date', 'desc'), (doc) => workouts.push({ ...doc.data(), id: doc.id }));
             Cache.setWorkouts(userId, workouts);
+            window.dispatchEvent(new CustomEvent('weekly-history', { detail: { uid: userId, data: workouts } }));
             return { success: true, data: workouts };
         } catch (error) {
             console.error('Ошибка получения тренировок:', error);
@@ -367,6 +371,7 @@ async function getUserWorkoutsFromFirestore(userId, options = {}) {
                     await scanPages(query, (doc) => arr.push({ ...doc.data(), id: doc.id }));
                     arr.sort((a, b) => new Date(b.date) - new Date(a.date));
                     Cache.setWorkouts(userId, arr);
+                window.dispatchEvent(new CustomEvent('weekly-history', { detail: { uid: userId, data: arr } }));
                     return { success: true, data: arr };
                 } catch (e2) {
                     console.error('❌ Fallback тоже упал:', e2);
