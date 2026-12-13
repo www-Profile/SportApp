@@ -7,6 +7,7 @@
     // Local civil days avoid DST shifts when comparing Mondays.
     const serial = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
     const weekday = (n) => (((n + 3) % 7) + 7) % 7;
+    let selectedDay = null;
     let today = serial(new Date()),
         ref,
         unsubscribe,
@@ -153,10 +154,9 @@
             counts.set(k, (counts.get(k) || 0) + 1);
         }
         const done = new Set();
-        let total = 0;
+
         for (let i = first; i < first + 7; i++)
             rows(i).forEach((key, j) => {
-                total++;
                 const k = monday() + (i % 7) + '|' + map.get(key)?.title;
                 if (counts.get(k) > 0) {
                     done.add(i + ':' + j);
@@ -166,19 +166,15 @@
         const time = plan.days[now]?.time;
         if (time && rows(now).some((_, j) => !done.has(now + ':' + j))) reminder = time;
         const header = el(body, 'div', '', 'wp-line');
-        const hasPlan = Object.values(plan.days).some((d) => d.rest || d.items.length);
         el(
             header,
-            'span',
-            !hasPlan
-                ? 'Нажмите на день, чтобы начать'
-                : plan.weeks > 1
-                  ? 'Сейчас неделя ' + (w + 1) + ' из ' + plan.weeks
-                  : total && !loading && !failed
-                    ? 'За неделю: ' + done.size + ' из ' + total
-                    : 'План на неделю',
+            'strong',
+            rows(now).length
+                ? (rows(now).length === 1 ? 'Сегодня тренировка' : 'Сегодня тренировки') +
+                      (time ? ' · ' + time : '')
+                : 'Сегодня отдых',
         );
-        button(header, 'Настройки', () => settings(), 'wp-link').setAttribute('aria-label', 'Настройки плана');
+        icon(header, 'gear', 'Настройки плана', () => settings());
         const grid = el(body, 'div', '', 'wp-grid');
         days.forEach((name, i) =>
             el(
@@ -193,7 +189,18 @@
             const list = rows(i),
                 rest = plan.days[i]?.rest,
                 item = map.get(list[0]);
-            const b = button(grid, '', () => edit(i), 'wp-day');
+            const b = button(
+                grid,
+                '',
+                () => {
+                    selectedDay = i;
+                    grid.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+                    b.setAttribute('aria-pressed', 'true');
+                    edit(i);
+                },
+                'wp-day',
+            );
+            b.setAttribute('aria-pressed', String(selectedDay === i));
             b.setAttribute('aria-haspopup', 'dialog');
             if (i === now) b.setAttribute('aria-current', 'date');
             const complete = list.length && list.every((x, j) => done.has(i + ':' + j));
@@ -218,17 +225,11 @@
                 img.alt = '';
             } else if (rest || list.length)
                 el(b, 'i', '', 'fa-solid fa-' + (rest ? 'moon' : item ? 'dumbbell' : 'triangle-exclamation'));
-            else el(b, 'span', '–', 'wp-empty');
+            else el(b, 'span', '+', 'wp-empty');
             if (complete || missed)
                 el(b, 'b', complete ? '✓' : '!', 'wp-mark ' + (complete ? 'wp-ok' : 'wp-miss'));
         }
         const i = now;
-        if (!hasPlan) return;
-        if (!rows(i).length) {
-            el(body, 'div', plan.days[i]?.rest ? 'Сегодня отдых' : 'На сегодня тренировок нет', 'wp-today');
-            return;
-        }
-        el(body, 'div', 'Сегодня' + (time ? ' · ' + time : ''), 'wp-today');
         rows(i).forEach((key, j) => {
             const item = map.get(key),
                 completed = done.has(i + ':' + j);
@@ -328,24 +329,7 @@
             }
             select.value = '';
         };
-        const extra = el(modal, 'details', '', 'wp-extra');
-        el(extra, 'summary', 'Дополнительно');
-        const copy = picker(extra, 'Скопировать расписание');
-        option(copy, 'Выберите другой день', '');
-        for (let n = 0; n < plan.weeks * 7; n++)
-            if (n !== i && (rows(n).length || plan.days[n]?.rest))
-                option(copy, (plan.weeks > 1 ? 'Неделя ' + (1 + Math.floor(n / 7)) + ' · ' : '') + days[n % 7], n);
-        copy.parentNode.hidden = copy.options.length === 1;
-        copy.onchange = () => {
-            if (copy.value === '') return;
-            const d = next.days[copy.value];
-            list = [...d.items];
-            rest = !!d.rest;
-            clock.value = d.time || '';
-            copy.value = '';
-            draw();
-        };
-        const field = el(extra, 'label', 'Напомнить в открытом приложении', 'wp-field');
+        const field = el(modal, 'label', 'Напомнить в открытом приложении', 'wp-field');
         const clock = el(field, 'input');
         clock.type = 'time';
         clock.value = next.days[i]?.time || '';
@@ -356,9 +340,17 @@
             if (rest) {
                 const row = el(lines, 'div', '', 'wp-line');
                 el(row, 'span', 'День отдыха');
-                button(row, 'Убрать', () => {rest = false;draw();}, 'wp-link');
+                button(
+                    row,
+                    'Убрать',
+                    () => {
+                        rest = false;
+                        draw();
+                    },
+                    'wp-link',
+                );
             }
-            extra.hidden = field.hidden && copy.parentNode.hidden;
+
             select.parentNode.firstChild.textContent = list.length ? 'Добавить ещё' : 'Тренировка';
             list.forEach((key, j) => {
                 const row = el(lines, 'div', '', 'wp-line');
@@ -387,22 +379,8 @@
         const select = picker(modal, 'Сколько недель в плане?');
         ['1 неделя', '2 недели', '3 недели', '4 недели'].forEach((x, i) => option(select, x, i + 1));
         select.value = String(plan.weeks);
-        const extra = el(modal, 'details', '', 'wp-extra');
-        el(extra, 'summary', 'Дополнительно');
-        for (const [key, label] of [
-            ['compact', 'Показывать только текущую неделю'],
-            ['repeat', 'Повторять план'],
-            ['restart', 'Считать эту неделю первой'],
-        ]) {
-            const row = el(extra, 'label', '', 'wp-line');
-            const box = el(row, 'input');
-            box.type = 'checkbox';
-            box.checked = key === 'restart' ? restart : !!next[key];
-            box.disabled = key === 'restart' && restart;
-            box.onchange = () => (next[key] = box.checked);
-            el(row, 'span', label);
-        }
-        button(extra, 'Очистить план', () => {
+        const tools = el(modal, 'div', '', 'wp-tools');
+        icon(tools, 'trash', 'Очистить план', () => {
             dialog('Очистить план?');
             el(modal, 'p', 'Расписание всех недель будет удалено. История тренировок сохранится.', 'modal-text');
             const group = el(modal, 'div', '', 'wp-actions');
@@ -414,12 +392,31 @@
             );
             button(group, 'Отмена', () => closeModal('planModal'));
         });
+        const calendar = icon(tools, 'calendar-days', 'Показывать только текущую неделю', () => {
+            next.compact = !next.compact;
+            updateView();
+        });
+        const status = el(tools, 'span');
+        status.setAttribute('aria-live', 'polite');
+        function updateView() {
+            const single = select.value === '1';
+            calendar.disabled = single;
+            calendar.setAttribute('aria-pressed', String(!single && !!next.compact));
+            calendar.title = single
+                ? 'В плане одна неделя'
+                : next.compact
+                  ? 'Показать все недели'
+                  : 'Показать только текущую неделю';
+            status.textContent = single ? 'Одна неделя' : next.compact ? 'Только текущая неделя' : 'Все недели';
+        }
+        select.onchange = updateView;
+        updateView();
         actions(modal, () => {
             const count = Number(select.value);
-            if (restart || next.restart) next.start = monday();
-            else if (count !== plan.weeks || (plan.repeat && !next.repeat))
-                next.start = monday() - 7 * Math.min(week(), count - 1);
-            delete next.restart;
+            if (restart) next.start = monday();
+            else if (count !== plan.weeks) next.start = monday() - 7 * Math.min(week(), count - 1);
+            next.repeat = true;
+            if (count === 1) next.compact = false;
             next.weeks = count;
             return save(next);
         });
@@ -439,6 +436,7 @@
         history = [];
         failed = loading = false;
         root.hidden = true;
+        selectedDay = null;
         ref = plan = null;
         body.replaceChildren();
         modal.replaceChildren();
@@ -458,6 +456,8 @@
                     return;
                 }
 
+                if (selectedDay >= plan.weeks * 7 || (plan.compact && Math.floor(selectedDay / 7) !== week()))
+                    selectedDay = null;
                 root.hidden = false;
                 render();
             },
