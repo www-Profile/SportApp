@@ -91,6 +91,8 @@ if (!publicDoc.exists)
         avatar: 'bodybuilding',
         level: 1,
         totalXp: 0,
+        inventory: ['none'],
+        gender: 'male',
         premium: false
     });
             tx.set(profileRef(uid), updates, { merge: true });
@@ -105,6 +107,7 @@ if (!publicDoc.exists)
         data.params = latestParameters(snap.docs.map((doc) => doc.data()));
         if (firebase.auth().currentUser?.uid === uid) {
             session = data;
+            applyInventory(uid, data.profile.inventory);
             if (!Object.prototype.hasOwnProperty.call(data.profile, 'premium')) {
     db.runTransaction(async (tx) => {
         const ref = profileRef(uid);
@@ -145,6 +148,7 @@ if (!publicDoc.exists)
             if (firebase.auth().currentUser?.uid !== user.uid) return false;
             installVersionFilter();
             session = { uid: user.uid, profile, state, name: profile.displayName, params: {}, offline: true };
+            applyInventory(user.uid, profile.inventory);
             return true;
         } catch {
             return false;
@@ -290,7 +294,7 @@ body.innerHTML = `
     const values = {};
 
     if (route === 'gender') {
-        values.gender = session.profile.gender || 'male';
+        values.gender = normalizeGender(session.profile.gender);
 
         title.className = 'modal-title';
         title.style.textAlign = 'center';
@@ -336,7 +340,8 @@ desc.textContent = 'Укажите Ваш пол, чтобы SportApp мог т�
     desc.textContent =
         'Выберите инвентарь, который Вы можете использовать во время тренировок, чтобы SportApp мог подбирать подходящие для Вас упражнения.';
 
-    const selected = new Set(session.profile.inventory || []);
+    const selected = new Set(normalizeInventory(session.profile.inventory));
+    values.inventory = [...selected];
     const grid = element(body, 'div', '', 'inventory-choices');
 
     const icons = {
@@ -378,6 +383,7 @@ desc.textContent = 'Укажите Ваш пол, чтобы SportApp мог т�
                 selected.add(key);
             }
 
+            if (!selected.size) selected.add('none');
             values.inventory = [...selected];
             refresh();
         };
@@ -770,7 +776,7 @@ modal.scrollTop = 0;
             Object.assign(active.params, params);
             if (Object.keys(profile).length) {
                 Cache.clearProfile(uid);
-                if (profile.inventory) loadInventoryFromProfile();
+                if (profile.inventory) applyInventory(uid, profile.inventory);
                 if (profile.gender) loadProfile();
             }
             if (Object.keys(params).length) loadBodyMeasurements();

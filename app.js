@@ -128,7 +128,11 @@ const TabManager = {
         if (saved) {
             try {
                 const parsed = JSON.parse(saved);
-                this.state = { ...this.state, ...parsed };
+                for (const [group, choices] of Object.entries({
+                    stats: ['personal','world'], workouts: ['ready','my'], profile: ['my','friends']
+                })) {
+                    this.state[group] = choices.includes(parsed?.[group]) ? parsed[group] : choices[0];
+                }
             } catch (e) {
                 console.warn('Ошибка загрузки вкладок:', e);
             }
@@ -3140,8 +3144,8 @@ function selectColor(color) {
     document.body.style.removeProperty('--accent-light');
     
     const isDarkMode = document.body.classList.contains('theme-dark-mode') ||
-                      localStorage.getItem('appThemeMode') === 'dark' ||
-                      (localStorage.getItem('appThemeMode') === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                      getThemeMode() === 'dark' ||
+                      (getThemeMode() === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     
     document.body.className = 'theme-' + color;
     if (isDarkMode) {
@@ -3168,8 +3172,8 @@ function applySelectedColor(color) {
     
     // ★★★ ПРИМЕНЯЕМ СТАНДАРТНЫЙ ЦВЕТ ЧЕРЕЗ КЛАСС ★★★
     const isDarkMode = document.body.classList.contains('theme-dark-mode') ||
-                      localStorage.getItem('appThemeMode') === 'dark' ||
-                      (localStorage.getItem('appThemeMode') === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                      getThemeMode() === 'dark' ||
+                      (getThemeMode() === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     
     document.body.className = 'theme-' + color;
     if (isDarkMode) {
@@ -3189,7 +3193,7 @@ function applyColor() {
         return;
     }
     
-    const currentColor = localStorage.getItem('themeColor') || 'red';
+    const currentColor = getAccentChoice();
     const isCustom = localStorage.getItem('themeColorCustom') === 'true';
     
     // ★★★ ПРОВЕРЯЕМ, ИЗМЕНИЛСЯ ЛИ ЦВЕТ ★★★
@@ -3201,7 +3205,7 @@ function applyColor() {
         localStorage.removeItem('themeColorCustom');   // ← сбрасываем флаг кастома
         
         syncSaveToFirestore('settings', {
-            themeMode: localStorage.getItem('appThemeMode') || 'system',
+            themeMode: getThemeMode(),
             themeColor: tempColor,        // ← было color
             themeColorCustom: false       // ← было true
         });
@@ -3212,8 +3216,8 @@ function applyColor() {
         document.body.style.removeProperty('--accent-light');
         
         const isDarkMode = document.body.classList.contains('theme-dark-mode') ||
-                          localStorage.getItem('appThemeMode') === 'dark' ||
-                          (localStorage.getItem('appThemeMode') === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                          getThemeMode() === 'dark' ||
+                          (getThemeMode() === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         
         document.body.className = 'theme-' + tempColor;
         if (isDarkMode) {
@@ -3250,6 +3254,12 @@ function updateColorButtons(color) {
     });
 }
 
+function getAccentChoice() {
+    const key = localStorage.getItem('themeColor');
+    if (localStorage.getItem('themeColorCustom') === 'true' && /^#[0-9a-f]{6}$/i.test(key)) return key;
+    return Array.from(document.querySelectorAll('.color-btn[data-color]')).some(b => b.dataset.color === key) ? key : 'red';
+}
+
 function updateColorStatus(color) {
     const colorNames = {
         'red': 'Красный', 'orange': 'Оранжевый', 'yellow': 'Желтый',
@@ -3267,12 +3277,12 @@ function updateColorStatus(color) {
     if (isCustom && isHex) {
         statusEl.textContent = 'Из палитры';
     } else {
-        statusEl.textContent = colorNames[color];
+        statusEl.textContent = colorNames[color] || colorNames.red;
     }
 }
 
 // ★★★ ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ ★★★
-const savedColor = localStorage.getItem('themeColor') || 'red';
+const savedColor = getAccentChoice();
 const isCustom = localStorage.getItem('themeColorCustom') === 'true';
 
 if (isCustom && savedColor && savedColor.startsWith('#')) {
@@ -3280,8 +3290,8 @@ if (isCustom && savedColor && savedColor.startsWith('#')) {
     applyColorToTheme(savedColor);
 } else {
     // Стандартный цвет — применяем через класс
-    const isDarkMode = localStorage.getItem('appThemeMode') === 'dark' || 
-                      (localStorage.getItem('appThemeMode') === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const isDarkMode = getThemeMode() === 'dark' || 
+                      (getThemeMode() === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     
     document.body.className = 'theme-' + savedColor;
     if (isDarkMode) {
@@ -3294,14 +3304,14 @@ updateColorStatus(savedColor);
 
 // ★★★ ДОПОЛНИТЕЛЬНО: ОБНОВЛЯЕМ ПРИ ЗАГРУЗКЕ ★★★
 document.addEventListener('DOMContentLoaded', function() {
-    const savedColor2 = localStorage.getItem('themeColor') || 'red';
+    const savedColor2 = getAccentChoice();
     const isCustom2 = localStorage.getItem('themeColorCustom') === 'true';
     
     if (!isCustom2) {
         // Если это НЕ кастомный цвет, убеждаемся, что классы правильные
         const isDarkMode = document.body.classList.contains('theme-dark-mode') ||
-                          localStorage.getItem('appThemeMode') === 'dark' ||
-                          (localStorage.getItem('appThemeMode') === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                          getThemeMode() === 'dark' ||
+                          (getThemeMode() === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         
         document.body.className = 'theme-' + savedColor2;
         if (isDarkMode) {
@@ -3754,7 +3764,7 @@ document.querySelectorAll('.item-card').forEach(card => {
                     if (user) {
                         const profileResult = await getUserProfile(user.uid);
                         if (profileResult.success) {
-                            gender = profileResult.data.gender || 'male';
+                            gender = normalizeGender(profileResult.data.gender);
                             localStorage.setItem('userGender', gender);
                         }
                     }
@@ -6733,6 +6743,8 @@ async function loadProfile() {
     const profileResult = await getUserProfile(user.uid);
     if (!profileResult.success) return;
     const profile = profileResult.data;
+    if (user.uid !== firebase.auth().currentUser?.uid) return;
+    applyInventory(user.uid, profile.inventory);
     FirstRun.refreshProfile(user.uid,profile);
     // ★★★ СИНХРОНИЗИРУЕМ PREMIUM ★★★
     window._userPremium = profile.premium === true;
@@ -6770,10 +6782,10 @@ async function loadProfile() {
     if (levelFill) levelFill.style.width = progress + '%';
 
 // ★★★ ЗАГРУЖАЕМ ПОЛ И АВАТАР ★★★
-applyGenderToUI(profile.gender || 'male');
+applyGenderToUI(normalizeGender(profile.gender));
 
 // ★★★ СОХРАНЯЕМ ПОЛ В LOCALSTORAGE — пригодится для ГТО ★★★
-localStorage.setItem('userGender', profile.gender || 'male');
+localStorage.setItem('userGender', normalizeGender(profile.gender));
 
 const avatarImg = document.querySelector('.profile-avatar img');
 if (avatarImg) {
@@ -6834,7 +6846,7 @@ syncSaveToFirestore('prevLevel', currentLevel.id);
     loadAchievementsVisibility();
     document.getElementById('profileLevelBlock')?.addEventListener('click', openLevelInfoModal);
     
-await loadInventoryFromProfile();
+
 
     // ★ Откладываем всё второстепенное — не блокируем первый рендер
     const runDeferred = async () => {
@@ -6939,6 +6951,7 @@ async function initializeAccount(user) {
     const current = () => generation === accountGeneration && firebase.auth().currentUser?.uid === user?.uid;
     const bottomNav = document.getElementById('bottomNav');
     initializingUid = user?.uid || null;
+    loadInventorySelection(user?.uid);
     isDataLoaded = false;
     FirstRun.close();
     setupInviteListener(null);
@@ -7031,14 +7044,14 @@ if (settings) {
     updateThemeUI();
     setupSystemThemeListener();
     
-    const savedColor = localStorage.getItem('themeColor') || 'red';
+    const savedColor = getAccentChoice();
     const isCustom = localStorage.getItem('themeColorCustom') === 'true';
     if (isCustom && savedColor.startsWith('#')) {
         applyColorToTheme(savedColor);
     } else {
         document.body.className = 'theme-' + savedColor;
-        const isDarkMode = localStorage.getItem('appThemeMode') === 'dark' || 
-                          (localStorage.getItem('appThemeMode') === 'system' && 
+        const isDarkMode = getThemeMode() === 'dark' || 
+                          (getThemeMode() === 'system' && 
                            window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (isDarkMode) document.body.classList.add('theme-dark-mode');
     }
@@ -9322,7 +9335,7 @@ function handlePremiumClick() {
 // ===================ВЫБОР ЦВЕТА ЧЕРЕЗ МОДАЛЬНОЕ ОКНО ===================
 function openColorModal() {
     // ★★★ ЗАЩИТА ОТ ЗАЛИПШЕГО ФЛАГА ★★★
-    const stored = localStorage.getItem('themeColor') || 'red';
+    const stored = getAccentChoice();
     if (localStorage.getItem('themeColorCustom') === 'true' && !stored.startsWith('#')) {
         localStorage.removeItem('themeColorCustom');
         document.body.style.removeProperty('--accent');
@@ -9330,7 +9343,7 @@ function openColorModal() {
         document.body.style.removeProperty('--accent-light');
     }
     
-    const currentColor = localStorage.getItem('themeColor') || 'red';
+    const currentColor = getAccentChoice();
     const isCustom = localStorage.getItem('themeColorCustom') === 'true';
     
     // ★★★ СОХРАНЯЕМ ТЕКУЩИЙ ЦВЕТ КАК ВРЕМЕННЫЙ ★★★
@@ -9348,8 +9361,8 @@ function openColorModal() {
         applyColorToTheme(currentColor);
     }
     
-    const isDarkMode = localStorage.getItem('appThemeMode') === 'dark' || 
-                      (localStorage.getItem('appThemeMode') === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const isDarkMode = getThemeMode() === 'dark' || 
+                      (getThemeMode() === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (isDarkMode) {
         document.body.classList.add('theme-dark-mode');
     }
@@ -9493,7 +9506,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // ★★★ 4. ВОССТАНАВЛИВАЕМ КАСТОМНЫЙ ЦВЕТ ★★★
-    const savedColor = localStorage.getItem('themeColor');
+    const savedColor = getAccentChoice();
     const isCustom = localStorage.getItem('themeColorCustom') === 'true';
     
     if (isCustom && savedColor && savedColor.startsWith('#')) {
@@ -9503,7 +9516,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // ★★★ 5. ОБНОВЛЯЕМ СТАТУС ЦВЕТА ★★★
-    const currentColor = localStorage.getItem('themeColor') || 'red';
+    const currentColor = getAccentChoice();
     updateColorStatus(currentColor);
 
     // 6. Настройки редактирования
@@ -10935,7 +10948,8 @@ let systemThemeListener = null;
  * Получить текущую тему пользователя
  */
 function getThemeMode() {
-    return localStorage.getItem(THEME_MODE_KEY) || 'system';
+    const mode = localStorage.getItem('appThemeMode');
+    return ['light','dark'].includes(mode) ? mode : 'system';
 }
 
 /**
@@ -11075,7 +11089,7 @@ function applyTheme() {
             localStorage.setItem(THEME_MODE_KEY, tempTheme);
 syncSaveToFirestore('settings', { 
     themeMode: tempTheme,
-    themeColor: localStorage.getItem('themeColor') || 'red',
+    themeColor: getAccentChoice(),
     themeColorCustom: localStorage.getItem('themeColorCustom') === 'true'
 });
             
@@ -13227,7 +13241,7 @@ function applyPaletteColor() {
         // ★★★ СОХРАНЯЕМ КАК КАСТОМНЫЙ ЦВЕТ ★★★
         localStorage.setItem('themeColor', color);
         syncSaveToFirestore('settings', {
-    themeMode: localStorage.getItem('appThemeMode') || 'system',
+    themeMode: getThemeMode(),
     themeColor: color,
     themeColorCustom: true // или false
 });
@@ -15619,25 +15633,47 @@ async function getFriendsEvents(friends) {
 // =================== СТРАНИЦА: ВЫБОР ИНВЕНТАРЯ ===================
 
 // Массив выбранного инвентаря
-let selectedInventory = [];
+function normalizeInventory(raw) {
+    const items = Array.isArray(raw) ? raw : [raw];
+    const valid = items.filter(k => typeof k === 'string' && k !== 'none' &&
+        Object.prototype.hasOwnProperty.call(FirstRun.options, k));
+    return valid.length ? [...new Set(valid)] : ['none'];
+}
 
-// ★★★ ВОССТАНАВЛИВАЕМ СОХРАНЁННЫЙ ВЫБОР ПРИ ЗАГРУЗКЕ ★★★
-function loadInventorySelection() {
-    const saved = localStorage.getItem('userInventory');
-    if (saved) {
-        try {
-            const items = JSON.parse(saved);
-            if (Array.isArray(items)) {
-                selectedInventory = items;
-                // Отмечаем кнопки
-                document.querySelectorAll('.inventory-btn').forEach(btn => {
-                    if (items.includes(btn.dataset.inventory)) {
-                        btn.classList.add('selected');
-                    }
-                });
-            }
-        } catch (e) {}
-    }
+function normalizeGender(value) {
+    return value === 'female' ? 'female' : 'male';
+}
+
+let selectedInventory = ['none'];
+let inventoryDraft = ['none'];
+let inventoryOwner = null;
+
+function renderInventoryButtons(items) {
+    document.querySelectorAll('#inventoryModal [data-inventory]').forEach(btn => {
+        const active = items.includes(btn.dataset.inventory);
+        btn.classList.toggle('selected', active);
+        btn.setAttribute('aria-pressed', String(active));
+    });
+}
+
+function loadInventorySelection(uid = firebase.auth().currentUser?.uid) {
+    if (inventoryOwner !== uid) selectedInventory = ['none'];
+    inventoryOwner = uid;
+    selectedInventory = getUserInventoryFromStorage();
+    renderInventoryButtons(selectedInventory);
+    updateInventoryStatus();
+}
+
+function applyInventory(uid, items) {
+    if (uid !== firebase.auth().currentUser?.uid) return;
+    inventoryOwner = uid;
+    selectedInventory = normalizeInventory(items);
+    try {
+        localStorage.setItem('userInventory:' + uid, JSON.stringify(selectedInventory));
+    } catch (error) { console.warn('Не удалось сохранить инвентарь на устройстве', error); }
+    updateInventoryStatus();
+    if (!document.getElementById('inventoryModal')?.classList.contains('modal-overlay-visible'))
+        renderInventoryButtons(selectedInventory);
 }
 
 // Загружаем сохранённый выбор при инициализации
@@ -15657,7 +15693,7 @@ let tempLanguage = null;
  * Получить текущий язык приложения
  */
 function getLanguage() {
-    return localStorage.getItem(LANGUAGE_KEY) || 'ru';
+    return localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'en' : 'ru';
 }
 
 /**
@@ -15955,126 +15991,33 @@ window.updateMusclesHintState = updateMusclesHintState;
  * Открыть модалку "Инвентарь" в настройках
  */
 function openInventoryModal() {
-    // ★★★ СИНХРОНИЗИРУЕМ СОСТОЯНИЕ КНОПОК С ТЕКУЩИМ ВЫБОРОМ ★★★
-    document.querySelectorAll('#inventoryModal .inventory-btn').forEach(btn => {
-        const inventory = btn.dataset.inventory;
-        if (selectedInventory.includes(inventory)) {
-            btn.classList.add('selected');
-        } else {
-            btn.classList.remove('selected');
-        }
-    });
-
+    inventoryDraft = [...selectedInventory];
+    renderInventoryButtons(inventoryDraft);
     openModal('inventoryModal');
 }
 
-
-/**
- * Сохранить выбор инвентаря из модалки
- */
 async function saveInventoryFromModal() {
-    // ★★★ СОХРАНЯЕМ В localStorage ★★★
-    localStorage.setItem('userInventory', JSON.stringify(selectedInventory));
-    console.log('📦 Сохранённый инвентарь:', selectedInventory);
-
-    // ★★★ ОБНОВЛЯЕМ СТАТУС В НАСТРОЙКАХ ★★★
-    updateInventoryStatus();
-
-    // ★★★ СОХРАНЯЕМ В FIRESTORE ★★★
-    try {
-        const user = await getFirebaseUser();
-        if (user) {
-            await updateUserProfile(user.uid, {
-                inventory: selectedInventory
-            });
-            FirstRun.refreshProfile(user.uid,{inventory:selectedInventory});
-            console.log('✅ Инвентарь сохранён в Firestore');
-        }
-    } catch (error) {
-        console.warn('⚠️ Не удалось сохранить инвентарь в Firestore:', error);
-    }
-
+    const uid = firebase.auth().currentUser?.uid;
+    if (!uid || uid !== inventoryOwner) return;
+    const inventory = normalizeInventory(inventoryDraft);
+    const result = await updateUserProfile(uid, {inventory});
+    if (!result.success || uid !== firebase.auth().currentUser?.uid) return;
+    applyInventory(uid, inventory);
+    FirstRun.refreshProfile(uid, {inventory});
     showToast('✅ Инвентарь сохранён');
     closeModal('inventoryModal');
 }
 
 function updateInventoryStatus() {
-    const statusEl = document.getElementById('inventoryStatus');
-    if (!statusEl) return;
-
-    if (selectedInventory.length === 0) {
-        statusEl.textContent = 'Ничего из перечисленного';
-        return;
-    }
-
-    const names = {
-        ...FirstRun.options,
-        'dumbbells': 'Гантели',
-        'mat': 'Коврик',
-        'pullup': 'Турник'
-    };
-
-    const selectedNames = selectedInventory.map(item => names[item] || item);
-    statusEl.textContent = selectedNames.join(' · ');
+    const el = document.getElementById('inventoryStatus');
+    if (el) el.textContent = normalizeInventory(selectedInventory).map(k => FirstRun.options[k]).join(' · ');
 }
 
-/**
- * ★★★ ОБНОВЛЯЕМ ФУНКЦИЮ toggleInventory ★★★
- * Она уже есть, но добавим обновление текста в модалке
- */
 function toggleInventory(btn) {
-    const inventory = btn.dataset.inventory;
-    const index = selectedInventory.indexOf(inventory);
-
-    if (index !== -1) {
-        // Убираем выделение
-        selectedInventory.splice(index, 1);
-        btn.classList.remove('selected');
-    } else {
-        // Weight-free training is mutually exclusive with equipment.
-        if (inventory === 'none') selectedInventory = [];
-        else selectedInventory = selectedInventory.filter(item => item !== 'none');
-        for (const choice of document.querySelectorAll('#inventoryModal [data-inventory]')) {
-            choice.classList.toggle('selected', selectedInventory.includes(choice.dataset.inventory));
-        }
-        selectedInventory.push(inventory);
-        btn.classList.add('selected');
-    }
-
-    // ★★★ ОБНОВЛЯЕМ ОБА ТЕКСТА: И В РЕГИСТРАЦИИ, И В МОДАЛКЕ ★★★
-}
-
-/**
- * ★★★ ЗАГРУЗКА ИНВЕНТАРЯ ИЗ FIRESTORE ПРИ СТАРТЕ ★★★
- * Вызывается при загрузке профиля
- */
-async function loadInventoryFromProfile() {
-    try {
-        const user = await getFirebaseUser();
-        if (!user) return;
-
-        const profileResult = await getUserProfile(user.uid);
-        if (profileResult.success) {
-            // ★★★ ВОССТАНАВЛИВАЕМ ВЫБОР ИЗ ПРОФИЛЯ ★★★
-            selectedInventory = profileResult.data.inventory || [];
-
-            // Сохраняем в localStorage для быстрого доступа
-            localStorage.setItem('userInventory', JSON.stringify(selectedInventory));
-
-            // Обновляем UI
-            document.querySelectorAll('.inventory-btn').forEach(btn => {
-                if (selectedInventory.includes(btn.dataset.inventory)) {
-                    btn.classList.add('selected');
-                } else {
-                    btn.classList.remove('selected');
-                }
-            });
-
-            updateInventoryStatus();
-        }
-    } catch (error) {
-        console.warn('⚠️ Ошибка загрузки инвентаря из профиля:', error);
-    }
+    const key = btn.dataset.inventory;
+    inventoryDraft = normalizeInventory(key === 'none' ? [] :
+        inventoryDraft.includes(key) ? inventoryDraft.filter(k => k !== key) : [...inventoryDraft, key]);
+    renderInventoryButtons(inventoryDraft);
 }
 
 // Экспорт в window
@@ -16530,18 +16473,13 @@ window.openStreakModal = openStreakModal;
 
 // =================== ИНВЕНТАРЬ ДЛЯ ФИЛЬТРАЦИИ УПРАЖНЕНИЙ ===================
 function getUserInventoryFromStorage() {
+    const uid = firebase.auth().currentUser?.uid;
+    if (!uid) return ['none'];
     try {
-        const saved = localStorage.getItem('userInventory');
-        if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed)) {
-                return parsed;
-            }
-        }
-    } catch (e) {
-        console.warn('Ошибка получения инвентаря:', e);
-    }
-    return [];
+        const cached = localStorage.getItem('userInventory:' + uid);
+        if (cached) return normalizeInventory(JSON.parse(cached));
+    } catch (error) { console.warn('Не удалось прочитать инвентарь', error); }
+    return uid === inventoryOwner ? [...selectedInventory] : ['none'];
 }
 
 /**
@@ -17785,6 +17723,10 @@ function editCustomProgram(programId) {
 
     document.getElementById('newProgramCategory').value =
         program.category || 'Пресс';
+    for (const id of ['newProgramDuration','newProgramCategory']) {
+        const field = document.getElementById(id);
+        if (field.selectedIndex < 0) field.value = id === 'newProgramDuration' ? '30' : 'Пресс';
+    }
 
     document.getElementById('newProgramTitle').classList.remove('error');
 
@@ -19329,7 +19271,7 @@ function selectGender(gender) {
  * Применить пол к UI (при загрузке профиля)
  */
 function applyGenderToUI(gender) {
-    const g = gender || 'male';
+    const g = normalizeGender(gender);
     tempGender = g;
 
     document.querySelectorAll('#profileEdit .toggle-btn[data-gender]').forEach(btn => {
@@ -22293,7 +22235,7 @@ async function shareProgramLink(programId) {
             .add({
                 userId: user.uid,
                 userName: profile.displayName || 'Пользователь',
-                userGender: profile.gender || 'male',
+                userGender: normalizeGender(profile.gender),
 
                 contentType: 'program',
                 workoutTitle: program.title || 'Программа',
@@ -22603,7 +22545,7 @@ async function publishPost() {
         const postData = {
             userId: user.uid,
             userName: profile.displayName || 'Пользователь',
-            userGender: profile.gender || 'male',
+            userGender: normalizeGender(profile.gender),
 
             contentType: type,
 
