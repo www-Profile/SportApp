@@ -170,8 +170,15 @@ body.theme-dark-mode :is(#planBody, :is(#planModal, #planClearModal) .modal-cont
 }
 .wp-workout {
     width: 100%;
+    min-height: 40px;
+    padding: 0.45rem 0.5rem;
+}
+.wp-workout + .wp-workout {
     border-top: 1px solid var(--wp-edge);
-    padding: 0.45rem 0;
+}
+.wp-workout i {
+    width: 1rem;
+    text-align: center;
 }
 .wp-workout span:first-child {
     color: var(--wp-text);
@@ -232,6 +239,12 @@ body.theme-dark-mode :is(#planBody, :is(#planModal, #planClearModal) .modal-cont
 }
 .wp-list-title + .wp-list {
     margin: 0.5rem 0 1rem;
+}
+.wp-today-list {
+    margin-top: 0.7rem;
+}
+.wp-today-list,
+.wp-list-title + .wp-list {
     padding: 0.25rem 0.5rem;
     border-radius: 12px;
     background: color-mix(in srgb, var(--wp-edge) 32%, var(--wp-bg));

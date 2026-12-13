@@ -219,17 +219,23 @@
                 el(b, 'b', complete ? '✓' : '!', 'wp-mark ' + (complete ? 'wp-ok' : 'wp-miss'));
         }
         const i = now;
+        if (!rows(i).length) return;
+        const workouts = el(body, 'div', '', 'wp-today-list');
         rows(i).forEach((key, j) => {
             const item = map.get(key),
                 completed = done.has(i + ':' + j);
             const b = button(
-                body,
+                workouts,
                 '',
                 () => (item ? window.navigateTo('workout-detail', { ...item.params }) : edit(i)),
                 'wp-workout',
             );
             el(b, 'span', item?.title || 'Замените удалённую тренировку');
-            el(b, 'span', completed ? '✓ Выполнено' : item ? 'Открыть ›' : 'Изменить');
+            if (completed) el(b, 'span', '✓ Выполнено');
+            const action = item ? 'Открыть' : 'Изменить';
+            b.setAttribute('aria-label', action + ' «' + (item?.title || 'Удалённая тренировка') + '»' +
+                (completed ? ', выполнено' : ''));
+            el(b, 'i', '', 'fa-solid ' + (item ? 'fa-chevron-right' : 'fa-pen')).setAttribute('aria-hidden', 'true');
         });
     }
     function hidePlan() {
@@ -538,10 +544,12 @@
     new MutationObserver(() => {
         if (plan) render();
     }).observe(document.querySelector('#myWorkoutsList'), { childList: true });
-    root.querySelector('.section-header').addEventListener('click', () =>
-        queueMicrotask(() => {
-            body.inert = !root.classList.contains('open');
-            root.querySelector('.section-toggle').setAttribute('aria-expanded', String(!body.inert));
-        }),
-    );
+    // Track the actual accordion state, including changes made by saved layouts.
+    function syncPlanAccess() {
+        const open = root.classList.contains('open');
+        body.inert = !open;
+        root.querySelector('.section-toggle').setAttribute('aria-expanded', String(open));
+    }
+    new MutationObserver(syncPlanAccess).observe(root, { attributes: true, attributeFilter: ['class'] });
+    syncPlanAccess();
 })();
