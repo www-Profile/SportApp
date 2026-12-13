@@ -163,8 +163,10 @@
                 }
             });
         const header = el(body, 'div', '', 'wp-line');
+        const summary = el(header, 'div');
+        if (plan.compact && plan.weeks > 1) summary.textContent = (w + 1) + '/' + plan.weeks + ' · ';
         el(
-            header,
+            summary,
             'strong',
             rows(now).length
                 ? rows(now).length === 1
