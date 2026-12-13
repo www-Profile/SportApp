@@ -77,7 +77,29 @@ async function submitLimitedRequest(collection, data) {
         tx.update(state, changes);
         tx.set(doc, data);
     });
+    // A failed notification must never cause a duplicate Firestore submission.
+    if (collection === 'supportMessages' || collection === 'premiumRequests') {
+        notifySportAppVK(collection, doc.id, uid).catch(() =>
+            console.warn('Заявка сохранена, но отправку уведомления в VK подтвердить не удалось.')
+        );
+    }
     return doc;
+}
+
+async function notifySportAppVK(collection, id, uid) {
+    const user = firebase.auth().currentUser;
+    if (user?.uid !== uid || !/^[a-zA-Z0-9]{20}$/.test(id)) return;
+    const token = await user.getIdToken();
+    if (firebase.auth().currentUser?.uid !== uid) return;
+    const response = await fetch('https://sportapp-vk.sportapp-f8a.workers.dev/notify/' + collection + '/' + id, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token },
+        credentials: 'omit',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+        keepalive: true
+    });
+    if (response.status !== 204) throw new Error('VK notification failed');
 }
 
 // GitHub Pages и Firestore обновляются отдельно. Новые правила разрешают get
