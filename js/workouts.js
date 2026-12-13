@@ -62,7 +62,7 @@ function loadLevelSelect(category, params = {}) {
         'Мужская сила': 'men',
         'Женское счастье': 'woman',
         'Растяжка позвоночника': 'stretching-back',
-        ГТО: 'bodybuilding'
+        ГТО: 'gto'
     };
     const icon = CATEGORY_ICON_MAP[category] || null;
 
@@ -291,7 +291,7 @@ function loadWorkoutDetail(category, level, isCustom, id, parentCategory, isPrem
             'Мужская сила': 'men',
             'Женское счастье': 'woman',
             'Растяжка позвоночника': 'stretching-back',
-            ГТО: 'WholeBody'
+            ГТО: 'gto'
         };
         workoutIcon = CATEGORY_ICON_MAP[category] || null;
     }
@@ -843,6 +843,7 @@ function getExerciseIcon(exerciseName) {
                 Зарядка: 'charging',
                 Пилатес: 'Pilates',
                 Кроссфит: 'crossfit',
+                ГТО: 'gto',
                 'Мужская сила': 'men',
                 'Женское счастье': 'woman'
             };
