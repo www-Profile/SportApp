@@ -739,6 +739,17 @@ function initAccordion() {
         const header = block.querySelector('.section-header');
         if (!header) return;
 
+        const body = block.querySelector(':scope > .section-body');
+        if (body) {
+            const fold = document.createElement('div');
+            const inner = document.createElement('div');
+            fold.className = 'section-fold';
+            inner.className = 'section-fold-inner';
+            body.before(fold);
+            fold.append(inner);
+            inner.append(body);
+        }
+
         if (header._accordionHandler) {
             header.removeEventListener('click', header._accordionHandler);
         }

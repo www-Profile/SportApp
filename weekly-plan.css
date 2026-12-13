@@ -16,16 +16,13 @@ body.theme-dark-mode :is(#weeklyPlan, :is(#planModal, #planClearModal)) {
 :is(#planModal, #planClearModal) [hidden] {
     display: none;
 }
-#weeklyPlan:not(.open) #planBody {
-    visibility: hidden;
-}
 #planBody,
 :is(#planModal, #planClearModal) .modal-content {
     border-radius: 14px;
     background: var(--wp-bg);
     box-shadow: var(--shadow-card);
 }
-#weeklyPlan.open #planBody,
+#weeklyPlan #planBody,
 :is(#planModal, #planClearModal) .modal-content {
     padding: 0.65rem 0.8rem 0.8rem;
     border: 1.5px solid var(--wp-edge);

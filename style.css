@@ -165,21 +165,32 @@ body {
 
 /* В режиме редактирования — показываем (правило уже есть) */
 
-.section-body {
-    overflow: hidden;
-    max-height: 0;
+.section-block:not(.open) > .section-body { display: none; }
+.section-body { margin-top: 0.2rem; }
+.section-fold {
+    display: grid;
+    grid-template-rows: 0fr;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition: max-height 0.3s ease-out,
-                opacity 0.25s ease-out,
-                margin 0.3s ease-out;
+    transition: grid-template-rows .28s cubic-bezier(.25,.8,.25,1),
+                opacity .2s ease, visibility 0s linear .28s;
 }
-
-.section-block.open .section-body {
-    max-height: 3000px;
+.section-fold-inner {
+    min-height: 0;
+    min-width: 0;
+    overflow: clip;
+    overflow-clip-margin: 10px;
+}
+.section-block.open > .section-fold {
+    grid-template-rows: 1fr;
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
-    margin-top: 0.2rem;
+    transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+    .section-fold, .section-toggle { transition: none; }
 }
 
 /* ===================ЕДИНЫЙ СТИЛЬ ДЛЯ КАРТОЧЕК ЭЛЕМЕНТОВ ==================== */
