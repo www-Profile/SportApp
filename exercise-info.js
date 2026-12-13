@@ -19,7 +19,14 @@
     #musclesHintModal summary::-webkit-details-marker{display:none}
     #musclesHintModal summary i:first-child{color:var(--accent);width:20px;text-align:center;font-size:16px}
     #musclesHintModal summary i:last-child{margin-left:auto;opacity:.55;font-size:11px;transition:transform .2s}
-    #musclesHintModal details[open] summary i:last-child{transform:rotate(180deg)}
+    #musclesHintModal details.ei-expanded summary i:last-child{transform:rotate(180deg)}
+    #musclesHintModal details{flex-shrink:0}
+    #musclesHintModal .ei-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s cubic-bezier(.25,.8,.25,1),opacity .2s ease}
+    #musclesHintModal .ei-expanded .ei-fold{grid-template-rows:1fr;opacity:1}
+    #musclesHintModal .ei-fold>div{min-height:0;overflow:hidden}
+    @media(prefers-reduced-motion:reduce){
+        #musclesHintModal .ei-fold,#musclesHintModal summary i:last-child{transition:none}
+    }
     #musclesHintModal table{width:100%;border-spacing:0;background:#8881;border-radius:12px}
     #musclesHintModal :is(th,td){padding:9px;vertical-align:middle}
     #musclesHintModal th{font-weight:400;width:43%}
@@ -1429,20 +1436,42 @@
         const blocks = [];
         function section(icon,name) {
             const block = add(card,'details');
-            blocks.push(block);
+
             const summary = add(block,'summary');
             add(summary,'i','fa-solid fa-'+icon);
             add(summary,'span','',name);
             add(summary,'i','fa-solid fa-chevron-down');
-            block.ontoggle = () => {
-                if (!block.open) return;
-                for (const other of blocks) if (other !== block) other.open = false;
-                requestAnimationFrame(() => {
-                    if (block.open && block.getBoundingClientRect().bottom > card.getBoundingClientRect().bottom)
-                        card.scrollTop += Math.min(block.getBoundingClientRect().top-card.getBoundingClientRect().top-12,block.getBoundingClientRect().bottom-card.getBoundingClientRect().bottom+12);
-                });
+            const fold = add(block,'div','ei-fold');
+            const inner = add(fold,'div');
+            let expanded = false, change = 0;
+            async function expand(next) {
+                if (expanded === next) return;
+                expanded = next;
+                const ticket = ++change;
+                if (next) {
+                    block.open = true;
+                    void fold.offsetHeight;
+                }
+                summary.setAttribute('aria-expanded',String(next));
+                block.classList.toggle('ei-expanded',next);
+                // Keep details open while folding. A second tap can reverse the transition.
+                if (fold.getAnimations) {
+                    await Promise.allSettled(fold.getAnimations().map(a => a.finished));
+                } else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    await new Promise(resolve => setTimeout(resolve,280));
+                }
+                if (ticket !== change || !block.isConnected) return;
+                if (!next) { block.open = false; return; }
+                const rect = block.getBoundingClientRect(), viewport = card.getBoundingClientRect();
+                const delta = Math.min(rect.top - viewport.top - 12,rect.bottom - viewport.bottom + 12);
+                if (delta > 0) card.scrollBy({top:delta,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+            }
+            blocks.push(expand);
+            summary.onclick = event => {
+                event.preventDefault();
+                for (const toggle of blocks) toggle(toggle === expand && !expanded);
             };
-            return add(block,'div','modal-text');
+            return add(inner,'div','modal-text');
         }
         const table = add(section('circle-info','Информация упражнения'),'table');
         for (const [key,value] of info.rows) {
