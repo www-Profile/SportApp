@@ -2964,15 +2964,14 @@ async function getProfilesBatch(userIds) {
 
     try {
         const db = firebase.firestore();
-        const CHUNK = 300; // мягкий лимит — 300 параллельных запросов
+        const CHUNK = 10;
 
         for (let i = 0; i < missing.length; i += CHUNK) {
             const chunk = missing.slice(i, i + CHUNK);
 
-            // ★ Promise.all вместо getAll (работает во всех версиях SDK)
-            const snaps = await Promise.all(
-                chunk.map(id => db.collection('users').doc(id).get())
-            );
+            // Firestore supports document ID queries for a batch of profiles.
+            const snaps = (await db.collection('users')
+                .where(firebase.firestore.FieldPath.documentId(),'in',chunk).get()).docs;
 
             snaps.forEach(snap => {
                 if (snap.exists) {
@@ -3086,14 +3085,9 @@ async function getUserWorkoutsFromFirestore(userId, options = {}) {
     const promise = (async () => {
         // 2. Сеть
         try {
-            const snapshot = await firebase.firestore()
-                .collection('workouts')
-                .where('userId', '==', userId)
-                .orderBy('date', 'desc')
-                .get();
-
             const workouts = [];
-            snapshot.forEach(doc => workouts.push({ id: doc.id, ...doc.data() }));
+            const query = firebase.firestore().collection('workouts').where('userId','==',userId);
+            await scanPages(query.orderBy('date','desc'),doc=>workouts.push({...doc.data(),id:doc.id}));
             Cache.setWorkouts(userId, workouts);
             return { success: true, data: workouts };
 
@@ -3104,12 +3098,9 @@ async function getUserWorkoutsFromFirestore(userId, options = {}) {
             if (error.code === 'failed-precondition' && error.message.includes('index')) {
                 console.warn('⚠️ Нет индекса — запрос без сортировки');
                 try {
-                    const snap = await firebase.firestore()
-                        .collection('workouts')
-                        .where('userId', '==', userId)
-                        .get();
                     const arr = [];
-                    snap.forEach(doc => arr.push({ id: doc.id, ...doc.data() }));
+                    const query = firebase.firestore().collection('workouts').where('userId','==',userId);
+                    await scanPages(query,doc=>arr.push({...doc.data(),id:doc.id}));
                     arr.sort((a, b) => new Date(b.date) - new Date(a.date));
                     Cache.setWorkouts(userId, arr);
                     return { success: true, data: arr };
@@ -6490,7 +6481,7 @@ function renderMyWorkouts() {
         return;
     }
 
-    container.innerHTML = workouts.map(w => `
+    const workoutCard = w => `
         <div class="item-card" data-workout-id="${w._id}" onclick="handleWorkoutClick('${w._id}', event)">
             ${w.icon ? `<div class="item-icon"><img src="images/${w.icon}.png"></div>` : ''}
             <div class="item-info">
@@ -6502,7 +6493,11 @@ function renderMyWorkouts() {
                 : `<button class="item-action"><i class="fa-solid fa-chevron-right"></i></button>`
             }
         </div>
-    `).join('');
+    `;
+    stopPages(container);
+    if (isEditing || workouts.length <= 15) container.innerHTML = workouts.map(workoutCard).join('');
+    else localPages(container,workouts,15,workoutCard);
+
 }
 
 
@@ -6640,7 +6635,7 @@ workouts.forEach(w => {
     // ★★★ ОТЛОЖЕННАЯ ЗАГРУЗКА: не блокируем первый рендер ★★★
     const runDeferred = () => {
         loadPremiumStats();
-        loadBodyMeasurements();
+        scheduleBodyMeasurements();
     };
 
     if ('requestIdleCallback' in window) {
@@ -6944,8 +6939,20 @@ firebase.auth().onAuthStateChanged(user => {
 async function initializeAccount(user) {
     if (user && initializingUid === user.uid) return;
     if (historyOwner && historyOwner !== user?.uid) {
+        historyJob?.disconnect();
         historyJob = historyMarkup = historyOwner = null;
         document.getElementById('friendsHistoryContainer')?.replaceChildren();
+    }
+    if (!user || initializeAccount.owner !== user.uid) {
+        initializeAccount.owner = user?.uid;
+        measurementObserver?.disconnect();
+        measurementObserver = measurementJob = null;
+        _cachedMeasurements = [];
+        for (const id of ['feedContainer','friendsList','friendRequests','searchResults','friendsHistoryContainer','worldLeaderboard']) {
+            const list = document.getElementById(id);
+            if (list) {stopPages(list);list.replaceChildren();}
+        }
+        _feedPosts = [];
     }
     const generation = ++accountGeneration;
     const current = () => generation === accountGeneration && firebase.auth().currentUser?.uid === user?.uid;
@@ -7325,30 +7332,111 @@ async function getFriendshipStatus(targetUserId) {
     return 'none';
 }
 
-async function searchUsers(query) {
-    const user = await getFirebaseUser();
-    if (!user) return { success: false, error: 'Не авторизован' };
-    if (!query || query.trim().length === 0) return { success: true, data: [] };
-    try {
-        const snapshot = await firebase.firestore()
-            .collection('users')
-            .where('displayName', '>=', query)
-            .where('displayName', '<=', query + '\uf8ff')
-            .limit(20)
-            .get();
-        const results = [];
-        for (const doc of snapshot.docs) {
-            if (doc.id !== user.uid) {
-                const data = doc.data();
-                const status = await getFriendshipStatus(doc.id);
-                results.push({ id: doc.id, ...data, friendshipStatus: status });
+
+// One active cursor per container. Position by snapshot so equal dates, names and XP are safe.
+const pageJobs = new WeakMap();
+function stopPages(el) {
+    const job = pageJobs.get(el);
+    job?.observer?.disconnect();
+    pageJobs.delete(el);
+}
+function showPages(el, read, draw, empty, loading = '', auto = true) {
+    stopPages(el);
+    const uid = firebase.auth().currentUser?.uid;
+    const job = {busy:false, count:0};
+    pageJobs.set(el,job);
+    const valid = () => pageJobs.get(el) === job && firebase.auth().currentUser?.uid === uid;
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'btn btn-secondary list-more';
+    more.style.cssText = 'grid-column:1/-1;width:100%;margin:8px 0;overflow-anchor:none';
+    el.innerHTML = loading;
+    el.append(more);
+    async function next() {
+        if (job.busy || !valid() || more.parentNode !== el) return;
+        job.busy = true;
+        job.observer?.disconnect();
+        more.disabled = true;
+        more.textContent = 'Загрузка…';
+        try {
+            const result = read(job.cursor);
+            const page = result?.then ? await result : result;
+            if (!valid() || more.parentNode !== el) return;
+            const html = draw(page.rows,job.count);
+            if (!job.count) el.replaceChildren(more);
+            if (html) more.insertAdjacentHTML('beforebegin',html);
+            job.count += page.rows.length;
+            job.cursor = page.cursor;
+            if (!page.more) {
+                more.remove();
+                if (!job.count) el.innerHTML = empty;
+                return;
             }
+            more.textContent = page.rows.length ? 'Показать ещё' : 'Искать дальше';
+            // Sparse filters require a deliberate tap instead of scanning the entire collection.
+            if (auto && html && page.rows.length && 'IntersectionObserver' in window) {
+                job.observer ??= new IntersectionObserver(entries => {
+                    if (!valid() || !more.isConnected) {job.observer.disconnect();return;}
+                    if (entries.some(e => e.isIntersecting)) next();
+                },{rootMargin:'0px 0px 220px 0px'});
+                job.observer.observe(more);
+            }
+        } catch (e) {
+            if (!valid() || more.parentNode !== el) return;
+            if (!job.count) el.replaceChildren(more);
+            more.textContent = 'Не удалось загрузить. Повторить';
+            console.warn('Загрузка списка',e);
+        } finally {
+            more.disabled = false;
+            job.busy = false;
         }
-        return { success: true, data: results };
-    } catch (error) {
-        console.error('Ошибка поиска:', error);
-        return { success: false, error: error.message };
     }
+    more.onclick = next;
+    return next();
+}
+function localPages(el,items,size,draw) {
+    return showPages(el,(start=0) => ({
+        rows:items.slice(start,start+size),cursor:start+size,more:start+size<items.length
+    }),(rows,start)=>rows.map((row,i)=>draw(row,start+i)).join(''),'');
+}
+async function queryPage(query, cursor, size) {
+    const page = await (cursor ? query.startAfter(cursor) : query).limit(size).get();
+    return {rows:page.docs,cursor:page.docs.at(-1),more:page.size===size};
+}
+async function scanPages(query, visit, size=80) {
+    let cursor;
+    const uid = firebase.auth().currentUser?.uid;
+    do {
+        const page = await queryPage(query,cursor,size);
+        if (firebase.auth().currentUser?.uid !== uid) throw Error('Аккаунт изменился');
+        page.rows.forEach(visit);
+        cursor = page.more && page.cursor;
+    } while (cursor);
+}
+function uniqueRows(rows, seen) {
+    const fresh = rows.filter(r=>!seen.has(r.id));
+    fresh.forEach(r=>seen.add(r.id));
+    return fresh;
+}
+async function searchUsers(query,cursor) {
+    const user = firebase.auth().currentUser;
+    const db = firebase.firestore();
+    const page = await queryPage(db.collection('users').where('displayName','>=',query)
+        .where('displayName','<=',query+'\uf8ff').orderBy('displayName'),cursor,10);
+    const docs = page.rows.filter(d=>d.id!==user.uid);
+    const ids = docs.map(d=>d.id);
+    if (!ids.length) return {...page,rows:[]};
+    const requests = db.collection('friendRequests').where('status','==','pending');
+    const [me,sent,received] = await Promise.all([
+        db.collection('users').doc(user.uid).get(),
+        requests.where('from','==',user.uid).where('to','in',ids).get(),
+        requests.where('to','==',user.uid).where('from','in',ids).get()
+    ]);
+    const friends = new Set(me.data()?.friends || []);
+    const outgoing = new Set(sent.docs.map(d=>d.data().to));
+    const incoming = new Set(received.docs.map(d=>d.data().from));
+    return {...page,rows:docs.map(d=>({...d.data(),id:d.id,friendshipStatus:
+        friends.has(d.id)?'friends':outgoing.has(d.id)?'pending_sent':incoming.has(d.id)?'pending_received':'none'}))};
 }
 
 async function sendFriendRequest(toUserId) {
@@ -7378,27 +7466,16 @@ async function sendFriendRequest(toUserId) {
     }
 }
 
-async function getFriendRequests() {
-    const user = await getFirebaseUser();
-    if (!user) return { success: false, error: 'Не авторизован' };
-    try {
-        const snapshot = await firebase.firestore()
-            .collection('friendRequests')
-            .where('to', '==', user.uid)
-            .where('status', '==', 'pending')
-            .get();
-        
-        const requests = [];
-        for (const doc of snapshot.docs) {
-            const data = doc.data();
-            const fromUser = await getUserProfile(data.from);
-            requests.push({ id: doc.id, from: data.from, fromUser: fromUser.success ? fromUser.data : null, ...data });
-        }
-        return { success: true, data: requests };
-    } catch (error) {
-        console.error('Ошибка получения заявок:', error);
-        return { success: false, error: error.message };
-    }
+async function getFriendRequests(fromId, cursor) {
+    const uid = firebase.auth().currentUser.uid;
+    let query = firebase.firestore().collection('friendRequests')
+        .where('to','==',uid).where('status','==','pending');
+    if (fromId) query = query.where('from','==',fromId);
+    const page = await queryPage(query,cursor,fromId?1:10);
+    const rows = page.rows.map(d=>({...d.data(),id:d.id}));
+    const profiles = await getProfilesBatch([...new Set(rows.map(r=>r.from))]);
+    for (const r of rows) r.fromUser = profiles[r.from];
+    return {...page,rows,success:true,data:rows};
 }
 
 function friendTaskData(value) {
@@ -7676,23 +7753,14 @@ async function renderFriendsInProfile() {
     if (searchBtn) {
         searchBtn.onclick = async () => {
             const query = searchInput.value.trim();
-            const request = resultsDiv._friendSearch = {};
+            stopPages(resultsDiv);
             if (!query) {
                 resultsDiv.innerHTML = '<p style="color:var(--slate);font-size:0.9rem;text-align:center;padding:1rem;">Введите имя для поиска</p>';
                 return;
             }
-            resultsDiv.innerHTML = '<p role="status" style="color:var(--slate);font-size:0.9rem;text-align:center;padding:1rem;">Загрузка пользователей...</p>';
-            const result = await searchUsers(query).catch(() => ({ success: false }));
-            if (resultsDiv._friendSearch !== request) return;
-            if (!result.success) { 
-                resultsDiv.innerHTML = '<p style="color:var(--slate);font-size:0.9rem;text-align:center;padding:1rem;">Ошибка поиска</p>'; 
-                return; 
-            }
-            if (result.data.length === 0) { 
-                resultsDiv.innerHTML = '<p style="color:var(--slate);font-size:0.9rem;text-align:center;padding:1rem;">Пользователи не найдены</p>'; 
-                return; 
-            }
-            resultsDiv.innerHTML = result.data.map(u => {
+            const seen = new Set();
+            return showPages(resultsDiv,cursor=>searchUsers(query,cursor),
+                rows=>uniqueRows(rows,seen).map(u=>{
                 const initial = (u.displayName || 'П')[0].toUpperCase();
                 const level = getCurrentLevel(u.totalXp || 0).id;
                 const xp = Math.round(u.totalXp || 0);
@@ -7714,10 +7782,16 @@ async function renderFriendsInProfile() {
                     </div>
                     ${buttonHtml}
                 </div>`;
-            }).join('');
+            }).join(''),
+                '<p class="modal-text">Пользователи не найдены</p>',
+                '<p role="status" class="modal-text">Загрузка пользователей...</p>');
         };
-        
+
         if (searchInput) {
+            searchInput.oninput = () => {
+                stopPages(resultsDiv);
+                resultsDiv.textContent = searchInput.value.trim() ? '' : 'Введите имя для поиска';
+            };
             searchInput.onkeydown = e => {
                 if (e.key === 'Enter' && !e.isComposing && !e.repeat) {
                     e.preventDefault();
@@ -7728,9 +7802,11 @@ async function renderFriendsInProfile() {
     }
 
     // ★★★ ЗАГРУЖАЕМ ЗАЯВКИ ★★★
-    const requests = await getFriendRequests();
-    if (renderFriendsInProfile.latest !== renderToken || owner !== firebase.auth().currentUser?.uid) return;
-    if (requests.success && requests.data.length > 0) {
+    if (!owner) return;
+    const seenRequests = new Set();
+    if (requestsDiv) showPages(requestsDiv,c=>getFriendRequests(null,c),rows=>{
+        const requests = {data:uniqueRows(rows,seenRequests)};
+
         const shownRequests = JSON.parse(localStorage.getItem('shownFriendRequests') || '[]');
         const newRequests = requests.data.filter(r => !shownRequests.includes(r.id));
         
@@ -7761,9 +7837,8 @@ async function renderFriendsInProfile() {
                 <button class="item-action"><i class="fa-solid fa-chevron-right"></i></button>
             </div>`;
         }).join('');
-        if (requestsDiv) requestsDiv.innerHTML = requestsHtml;
-    } else {
-        if (requestsDiv) requestsDiv.innerHTML = `
+        return requestsHtml;
+    },`
     <div class="empty-state">
         <span class="empty-icon">📧</span>
         <h3 class="empty-title">Нет заявок</h3>
@@ -7771,17 +7846,16 @@ async function renderFriendsInProfile() {
         <button class="btn btn-primary" onclick="focusFriendSearch()">
             <i class="fa-solid fa-magnifying-glass"></i> Найти друзей
         </button>
-    </div>`;    }
-    
-    // ★★★ ЗАГРУЖАЕМ ДРУЗЕЙ ★★★
-    const friends = await getFriendsList();
+    </div>`);
+    const me = await firebase.firestore().collection('users').doc(owner).get();
     if (renderFriendsInProfile.latest !== renderToken || owner !== firebase.auth().currentUser?.uid) return;
-    let friendsHtml = '';
-    if (friends.success && friends.data.length > 0) {
-        // ★★★ УБИРАЕМ АВТОМАТИЧЕСКОЕ УВЕДОМЛЕНИЕ ПРИ РЕНДЕРЕ ★★★
-        // Уведомления о новых друзьях теперь показываются ТОЛЬКО в acceptFriendRequest
-        
-friendsHtml = friends.data.map(f => {
+    const ids = [...new Set(me.data()?.friends || [])];
+    if (friendsDiv) showPages(friendsDiv,async (start=0)=>{
+        const chunk = ids.slice(start,start+15);
+        const profiles = await getProfilesBatch(chunk);
+        return {rows:chunk.filter(id=>profiles[id]).map(id=>({...profiles[id],id})),
+            cursor:start+15,more:start+15<ids.length};
+    },rows=>rows.map(f=>{
     const initial = (f.displayName || 'П')[0].toUpperCase();
     const level = getCurrentLevel(f.totalXp || 0).id;
     const xp = Math.round(f.totalXp || 0); // ← ИСПРАВЛЕНО: используем f.totalXp
@@ -7793,9 +7867,7 @@ friendsHtml = friends.data.map(f => {
         </div>
         <button class="item-action"><i class="fa-solid fa-chevron-right"></i></button>
     </div>`;
-}).join('');
-    } else {
-        friendsHtml = `
+    }).join(''),`
     <div class="empty-state">
         <span class="empty-icon">👥</span>
         <h3 class="empty-title">Нет друзей</h3>
@@ -7803,12 +7875,9 @@ friendsHtml = friends.data.map(f => {
         <button class="btn btn-primary" onclick="focusFriendSearch()">
             <i class="fa-solid fa-magnifying-glass"></i> Найти друзей
         </button>
-    </div>`;
-    }
-    if (friendsDiv) friendsDiv.innerHTML = friendsHtml;
-    // ★★★ БОЛЬШЕ НЕ СКРЫВАЕМ БЛОК ★★★
-    // Просто рендерим историю с учётом видимости
-    if (owner && owner === firebase.auth().currentUser?.uid) renderFriendsHistory(friends);
+    </div>`);
+    renderFriendsHistory(ids);
+
 }
 
 // ===================ОТКРЫТИЕ ПРОФИЛЯ ЗАЯВКИ ===================
@@ -8372,36 +8441,20 @@ function checkRankNotification(currentRank, type) {
 async function loadWorldLeaderboard() {
     const container = document.getElementById('worldLeaderboard');
     if (!container) return;
-    container.innerHTML = Skeleton.itemCardList(5);
-    try {
-        const user = await getFirebaseUser();
-        if (!user) {
-            container.innerHTML = '<div style="text-align:center;color:var(--slate);padding:2rem 0;">Авторизуйтесь, чтобы увидеть рейтинг</div>';
-            return;
-        }
-        const snapshot = await firebase.firestore()
-            .collection('users')
-            .orderBy('totalXp', 'desc')
-            .limit(30)
-            .get();
-        const users = [];
-        snapshot.forEach(doc => { users.push({ id: doc.id, ...doc.data() }); });
-        if (users.length === 0) {
-            container.innerHTML = '<div style="text-align:center;color:var(--slate);padding:2rem 0;">Пока нет пользователей</div>';
-            return;
-        }
-        
-        const currentRank = users.findIndex(u => u.id === user.uid) + 1;
-        if (currentRank > 0) {
-            checkRankNotification(currentRank, 'world');
-        }
-        
+    const uid = firebase.auth().currentUser?.uid;
+    if (!uid) return;
+    const seen = new Set();
+    const query = firebase.firestore().collection('users').orderBy('totalXp','desc');
+    return showPages(container,async cursor=>{
+        const page = await queryPage(query,cursor,15);
+        return {...page,rows:uniqueRows(page.rows,seen).map(d=>({...d.data(),id:d.id}))};
+    },(users,start)=>{
         const visible = getAchievementsVisibility();
-        
-        container.innerHTML = users.map((userData, index) => {
-            const position = index + 1;
+        return users.map((userData,index)=>{
+            const position = start + index + 1;
+            if (userData.id === uid) checkRankNotification(position,'world');
             const achievements = userData.achievements || {};
-            const isCurrentUser = userData.id === user.uid;
+            const isCurrentUser = userData.id === uid;
             const level = getCurrentLevel(userData.totalXp || 0).id;
             
             // ★★★ ОКРУГЛЯЕМ XP ДО ЦЕЛОГО ★★★
@@ -8437,14 +8490,7 @@ const achievementIcons = [
                 <div class="item-xp">${xpRounded} XP</div>
             </div>`;
         }).join('');
-    } catch (error) {
-        console.error('Ошибка загрузки рейтинга:', error);
-        let message = 'Ошибка загрузки. Проверьте интернет.';
-        if (error.code === 'failed-precondition' && error.message.includes('index')) {
-            message = 'Для рейтинга требуется создать индекс в Firebase. Обратитесь к администратору.';
-        }
-        container.innerHTML = `<div style="text-align:center;color:#EF4444;padding:2rem 0;">${message}</div>`;
-    }
+    },'<p class="modal-text">Пока нет пользователей</p>',Skeleton.itemCardList(4));
 }
 
 // ===================РЕЙТИНГ ДРУЗЕЙ ===================
@@ -8495,7 +8541,7 @@ async function loadFriendsLeaderboard() {
 
         const visible = getAchievementsVisibility();
 
-        let html = allUsers.map((userData, index) => {
+        const friendRankRow = (userData, index) => {
             const position = index + 1;
             const isCurrentUser = userData.isCurrentUser;
             const name = userData.displayName || 'Пользователь';
@@ -8533,9 +8579,9 @@ const achievementIcons = [
                     <p class="item-desc">${infoHtml}</p>
                 </div>
                 <div class="item-xp">${xpRounded} XP</div>
-            </div>`;
-        }).join('');
-
+            </div>`;        };
+        if (friends.length) return localPages(container,allUsers,15,friendRankRow);
+        let html = friendRankRow(allUsers[0],0);
 if (friends.length === 0) {
     html += `
         <div class="empty-state">
@@ -15027,80 +15073,6 @@ let selectedFriendForHistory = 'all';
 let tempSelectedFriendForHistory = 'all';
 
 /*** Получить историю тренировок всех друзей (с учётом их настроек видимости)*/
-async function getFriendsWorkoutHistory(friends) {
-    const user = await getFirebaseUser();
-    if (!user) return { success: false, error: 'Не авторизован' };
-    
-    try {
-        const friendsResult = friends || await getFriendsList();
-        if (!friendsResult.success || friendsResult.data.length === 0) {
-            return { success: true, data: [] };
-        }
-        
-        const allHistory = [];
-        
-        for (const friend of friendsResult.data) {
-            const friendProfile = await getUserProfile(friend.id);
-            if (!friendProfile.success) continue;
-            
-            // ★★★ ПРОВЕРЯЕМ, РАЗРЕШАЕТ ЛИ ДРУГ ВИДЕТЬ СВОЮ ИСТОРИЮ ★★★
-            if (friendProfile.data.friendsHistoryVisible === false) {
-                continue;
-            }
-            
-            const workoutsResult = await getUserWorkoutsFromFirestore(friend.id);
-            if (workoutsResult.success && workoutsResult.data.length > 0) {
-                const filteredWorkouts = workoutsResult.data.filter(w => {
-                    const icon = getWorkoutIcon(w);
-                    return icon && icon !== 'charging';
-                });
-                
-                filteredWorkouts.forEach(w => {
-                    allHistory.push({
-                        friendName: friend.displayName || 'Пользователь',
-                        friendId: friend.id,
-                        friendAvatar: (friend.displayName || 'П')[0].toUpperCase(),
-                        ...w
-                    });
-                });
-            }
-        }
-        
-        allHistory.sort((a, b) => new Date(b.date) - new Date(a.date));
-        
-        return { success: true, data: allHistory };
-        
-    } catch (error) {
-        console.error('Ошибка получения истории друзей:', error);
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Сгруппировать историю по друзьям
- */
-function groupHistoryByFriend(history) {
-    const grouped = {};
-    
-    history.forEach(item => {
-        const key = item.friendId;
-        if (!grouped[key]) {
-            grouped[key] = {
-                friendId: item.friendId,
-                friendName: item.friendName,
-                friendAvatar: item.friendAvatar,
-                workouts: []
-            };
-        }
-        grouped[key].workouts.push(item);
-    });
-    
-    return Object.values(grouped);
-}
-
-/**
- * Форматирование даты: сегодня, вчера, X дней назад (до 7 дней), потом DD.MM.YYYY
- */
 function formatRelativeDate(dateString) {
     const date = new Date(dateString);
     const now = new Date();
@@ -15229,30 +15201,16 @@ function applyFriendHistoryFilter() {
     renderFriendsHistory();
 }
 
-let historyJob = null;
-let historyOwner = null;
-let historyMarkup = null;
-
-function renderFriendsHistory(friends) {
+let historyJob = null, historyOwner = null, historyMarkup = null;
+function renderFriendsHistory(ids) {
     const container = document.getElementById('friendsHistoryContainer');
-    if (!container) return;
     const owner = firebase.auth().currentUser?.uid;
-    if (!owner || historyOwner !== owner) {
-        historyOwner = owner;
-        historyJob = historyMarkup = null;
-        container.replaceChildren();
-    }
-    if (!owner) return;
-    if (isFriendsHistoryVisible() && historyJob) return historyJob;
-
-    function display(html) {
-        if (historyMarkup !== html) container.innerHTML = html;
-        historyMarkup = html;
-    }
-    
+    if (!container || !owner) return;
+    historyOwner = owner;
     if (!isFriendsHistoryVisible()) {
-        historyJob = null;
-        historyMarkup = null;
+        historyJob?.disconnect();
+        historyJob = historyMarkup = null;
+        stopPages(container);
         container.innerHTML = `
             <div class="empty-state">
                 <span class="empty-icon">🔒</span>
@@ -15262,78 +15220,79 @@ function renderFriendsHistory(friends) {
         `;
         return;
     }
-    
-    const ready = historyMarkup !== null;
-    if (!ready) container.innerHTML = Skeleton.historyRowList(4);
-    const valid = () => historyJob === job && owner === firebase.auth().currentUser?.uid && isFriendsHistoryVisible();
-    const job = Promise.resolve().then(async () => {
-        const shared = friends || await getFriendsList();
+    const selected = selectedFriendForHistory;
+    const friends = ids || Cache.getProfile(owner)?.friends;
+    const key = JSON.stringify([owner,selected,friends]);
+    if (historyMarkup?.key === key && Date.now()-historyMarkup.at < 60000) return;
+    historyJob?.disconnect();
+    stopPages(container);
+    const ticket = historyMarkup = {key,at:Date.now()};
+    const valid = () => historyMarkup === ticket && owner === firebase.auth().currentUser?.uid;
+    const start = () => {
         if (!valid()) return;
-        if (!shared.success) throw new Error('Не удалось получить друзей');
-        const [workoutsResult, eventsResult] = await Promise.all([
-            getFriendsWorkoutHistory(shared), getFriendsEvents(shared)
-        ]);
-        if (!valid()) return;
-        if ((!workoutsResult.success || !eventsResult.success) && ready) return;
-        if (!workoutsResult.success && !eventsResult.success) throw new Error('История недоступна');
+        historyJob?.disconnect();
+        historyJob = null;
+        let sources;
+        const seen = new Set();
+        async function read() {
+            if (!sources) {
+                const all = friends || (await firebase.firestore().collection('users').doc(owner).get()).data()?.friends || [];
+                const ids = [...new Set(all)].filter(id=>selected==='all'||id===selected);
+                const profiles = await getProfilesBatch(ids);
+                if (!valid()) throw Error('Список изменился');
+                const visible = ids.filter(id=>profiles[id] && profiles[id].friendsHistoryVisible !== false);
+                sources = [];
+                for (let i=0;i<visible.length;i+=10) {
+                    const group = visible.slice(i,i+10);
+                    for (const [collection,field] of [['workouts','date'],['userEvents','timestamp']]) {
+                        const query = firebase.firestore().collection(collection).where('userId','in',group);
+                        sources.push({query,field,profiles,items:[],more:true});
+                    }
+                }
+            }
+            // Merge chronological streams. Keep unconsumed heads for the next page.
+            for (const source of sources) {
+                if (!source.more || source.items.length) continue;
+                if (!valid()) throw Error('Список изменился');
+                const {query,field,profiles} = source;
+                let page;
+                try {
+                    page = await queryPage(query.orderBy(field,'desc'),source.cursor,12);
+                } catch (e) {
+                    if (e.code !== 'failed-precondition' || source.cursor) throw e;
+                    // Legacy databases without the composite index must sort this group locally.
+                    const rows = [];
+                    await scanPages(query,d=>rows.push(d),40);
+                    page = {rows,more:false};
+                }
+                const workout = field === 'date';
+                for (const doc of page.rows) {
+                    const d = doc.data(), name = profiles[d.userId]?.displayName || 'Пользователь';
+                    const id = field+':'+doc.id;
+                    if (seen.has(id)) continue;
+                    seen.add(id);
+                    if (workout && (!getWorkoutIcon(d) || getWorkoutIcon(d)==='charging')) continue;
+                    if (!workout && !['level_up','achievement_unlocked'].includes(d.type)) continue;
+                    source.items.push({friendId:d.userId,friendName:name,friendAvatar:name[0].toUpperCase(),
+                        type:workout?'workout':d.type,data:workout?d:(d.data||{}),
+                        timestamp:workout?new Date(d.date).getTime()/1000:(d.timestamp?.seconds||0)});
+                }
+                source.items.sort((a,b)=>b.timestamp-a.timestamp);
+                source.cursor = page.cursor;
+                source.more = page.more;
+            }
+            const rows = [];
+            while (rows.length<12 && !sources.some(s=>s.more&&!s.items.length)) {
+                let latest;
+                for (const s of sources) if (s.items.length &&
+                    (!latest || s.items[0].timestamp>latest.items[0].timestamp)) latest=s;
+                if (!latest) break;
+                rows.push(latest.items.shift());
+            }
+            return {rows,more:sources.some(s=>s.more||s.items.length)};
+        }
+        showPages(container,read,allItems=>{
 
-        // Объединяем и сортируем
-        let allItems = [];
-        
-        // Добавляем тренировки
-        if (workoutsResult.success) {
-            let filteredData = workoutsResult.data;
-            if (selectedFriendForHistory !== 'all') {
-                filteredData = filteredData.filter(item => item.friendId === selectedFriendForHistory);
-            }
-            filteredData.forEach(w => {
-                allItems.push({
-                    type: 'workout',
-                    timestamp: new Date(w.date).getTime() / 1000,
-                    friendName: w.friendName,
-                    friendAvatar: w.friendAvatar,
-                    friendId: w.friendId,
-                    data: w
-                });
-            });
-        }
-        
-        // ★★★ ДОБАВЛЯЕМ СОБЫТИЯ (LVL И ДОСТИЖЕНИЯ) ★★★
-        if (eventsResult.success) {
-            let filteredData = eventsResult.data;
-            if (selectedFriendForHistory !== 'all') {
-                filteredData = filteredData.filter(item => item.friendId === selectedFriendForHistory);
-            }
-            filteredData.forEach(event => {
-                allItems.push({
-                    type: event.type,
-                    timestamp: event.timestamp?.seconds || 0,
-                    friendName: event.friendName,
-                    friendAvatar: event.friendAvatar,
-                    friendId: event.friendId,
-                    data: event.data
-                });
-            });
-        }
-        
-        // Сортируем по времени (новые сверху)
-        allItems.sort((a, b) => b.timestamp - a.timestamp);
-        
-        if (allItems.length === 0) {
-            const friendName = selectedFriendForHistory !== 'all' 
-                ? 'у этого друга' 
-                : 'у ваших друзей';
-            display(`
-                <div class="empty-state">
-                    <span class="empty-icon">📋</span>
-                    <h3 class="empty-title">Нет активности</h3>
-                    <p class="empty-text">Пока нет активности ${friendName}.</p>
-                </div>
-            `);
-            return;
-        }
-        
-        // ★★★ РЕНДЕРИМ ★★★
         let html = '';
         let currentFriend = '';
         
@@ -15420,15 +15379,14 @@ if (currentFriend !== '') {
     html += `</div></div>`; // Закрываем events и group
 }
 
-        display(html);
-    }).catch(error => {
-        console.error('Ошибка рендера истории друзей:', error);
-        if (valid() && !ready) container.textContent = 'Ошибка загрузки';
-    }).finally(() => {
-        if (historyJob === job) historyJob = null;
-    });
-    historyJob = job;
-    return job;
+            return html;
+        },'<div class="empty-state"><span class="empty-icon">📋</span><h3 class="empty-title">Нет активности</h3></div>',Skeleton.historyRowList(3));
+    };
+    if (!('IntersectionObserver' in window)) return start();
+    historyJob = new IntersectionObserver(entries=>{
+        if (entries.some(e=>e.isIntersecting)) start();
+    },{rootMargin:'180px'});
+    historyJob.observe(container);
 }
 
 function refreshFriendsHistory() {
@@ -15553,88 +15511,6 @@ async function saveUserEvent(userId, type, data) {
         console.log(`✅ Событие "${type}" сохранено`);
     } catch (error) {
         console.error('❌ Ошибка сохранения события:', error);
-    }
-}
-
-/**
- * Получить события пользователя (для его друзей) - БЕЗ СОРТИРОВКИ
- */
-async function getUserEvents(userId, limit = 30) {
-    try {
-        // ★★★ УБИРАЕМ orderBy, ЧТОБЫ НЕ ТРЕБОВАТЬ ИНДЕКС ★★★
-        const snapshot = await firebase.firestore()
-            .collection('userEvents')
-            .where('userId', '==', userId)
-            .limit(limit)
-            .get();
-        
-        const events = [];
-        snapshot.forEach(doc => {
-            events.push({ id: doc.id, ...doc.data() });
-        });
-        
-        // ★★★ СОРТИРУЕМ ВРУЧНУЮ ★★★
-        events.sort((a, b) => {
-            const timeA = a.timestamp?.seconds || 0;
-            const timeB = b.timestamp?.seconds || 0;
-            return timeB - timeA;
-        });
-        
-        return { success: true, data: events };
-    } catch (error) {
-        console.error('❌ Ошибка получения событий:', error);
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Получить события для всех друзей
- */
-async function getFriendsEvents(friends) {
-    const user = await getFirebaseUser();
-    if (!user) return { success: false, error: 'Не авторизован' };
-    
-    try {
-        const friendsResult = friends || await getFriendsList();
-        if (!friendsResult.success || friendsResult.data.length === 0) {
-            return { success: true, data: [] };
-        }
-        
-        const allEvents = [];
-        const friendIds = friendsResult.data.map(f => f.id);
-        
-        // Получаем события для всех друзей
-        for (const friendId of friendIds) {
-            const result = await getUserEvents(friendId);
-            if (result.success) {
-                // Добавляем имя друга к каждому событию
-                const friend = friendsResult.data.find(f => f.id === friendId);
-                const friendName = friend?.displayName || 'Пользователь';
-                const friendAvatar = (friendName)[0].toUpperCase();
-                
-                result.data.forEach(event => {
-                    allEvents.push({
-                        ...event,
-                        friendName: friendName,
-                        friendAvatar: friendAvatar,
-                        friendId: friendId
-                    });
-                });
-            }
-        }
-        
-        // Сортируем по времени
-        allEvents.sort((a, b) => {
-            const timeA = a.timestamp?.seconds || 0;
-            const timeB = b.timestamp?.seconds || 0;
-            return timeB - timeA;
-        });
-        
-        return { success: true, data: allEvents };
-        
-    } catch (error) {
-        console.error('❌ Ошибка получения событий друзей:', error);
-        return { success: false, error: error.message };
     }
 }
 
@@ -16043,11 +15919,11 @@ async function loadGlobalStats(force = false) {
 
     if (!data || force) {
         try {
-            const snapshot = await firebase.firestore().collection('workouts').get();
+            const globalQuery = firebase.firestore().collection('workouts');
 
             let totalWorkouts = 0, totalMinutes = 0, totalExercises = 0;
 
-            snapshot.forEach(doc => {
+            await scanPages(globalQuery,doc => {
                 const d = doc.data();
                 const icon = d.icon || null;
                 if (!icon || icon === 'charging' || d.isSingle === true) return;
@@ -16090,6 +15966,32 @@ function formatBigNumber(num) {
 }
 
 // =================== ПЛАШКА: ПОЛЬЗОВАТЕЛИ ===================
+const userCounts = new Map();
+async function countProfiles(field, since) {
+    const user = firebase.auth().currentUser;
+    if (!user) throw Error('Нет авторизации');
+    const key = user.uid + ':' + (field||'all');
+    if (userCounts.has(key)) return userCounts.get(key);
+    const job = (async()=>{
+        const project = firebase.app().options.projectId;
+        const structuredQuery = {from:[{collectionId:'users'}]};
+        if (field) structuredQuery.where = {fieldFilter:{
+            field:{fieldPath:field},op:since?'GREATER_THAN_OR_EQUAL':'EQUAL',
+            value:since?{timestampValue:since.toISOString()}:{booleanValue:true}
+        }};
+        const response = await fetch('https://firestore.googleapis.com/v1/projects/'+project+
+            '/databases/(default)/documents:runAggregationQuery',{
+            method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
+            body:JSON.stringify({structuredAggregationQuery:{structuredQuery,aggregations:[{alias:'total',count:{}}]}})
+        });
+        if (!response.ok) throw Error('Firestore count '+response.status);
+        const result = (await response.json()).find(r=>r.result)?.result?.aggregateFields?.total?.integerValue;
+        if (result == null) throw Error('Нет результата подсчёта');
+        return Number(result);
+    })();
+    userCounts.set(key,job);
+    try {return await job;} finally {userCounts.delete(key);}
+}
 async function loadGlobalUsersCount(force = false) {
     const el = document.getElementById('globalTotalUsers');
     if (!el) return;
@@ -16098,8 +16000,7 @@ async function loadGlobalUsersCount(force = false) {
 
     if (!total || force) {
         try {
-            const snap = await firebase.firestore().collection('users').get();
-            total = snap.size;
+            total = await countProfiles();
             Cache.setAggregate('usersCount', total);
         } catch (e) {
             el.textContent = '—';
@@ -16120,11 +16021,7 @@ async function updatePremiumCounter(force = false) {
         let premiumCount = Cache.getAggregate('premiumCount');
 
         if (premiumCount === null || premiumCount === undefined || force) {
-            const snapshot = await firebase.firestore().collection('users').get();
-            premiumCount = 0;
-            snapshot.forEach(doc => {
-                if (doc.data().premium === true) premiumCount++;
-            });
+            premiumCount = await countProfiles('premium');
             Cache.setAggregate('premiumCount', premiumCount);
         }
 
@@ -16152,12 +16049,7 @@ async function loadOnlineUsersCount() {
 
         const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
 
-        const snapshot = await firebase.firestore()
-            .collection('users')
-            .where('lastSeenAt', '>=', fifteenMinAgo)
-            .get();
-
-        const count = snapshot.size;
+        const count = await countProfiles('lastSeenAt',fifteenMinAgo);
         el.textContent = formatBigNumber(count);
 
         if (labelEl) {
@@ -16192,29 +16084,18 @@ async function loadCommunityAchievements() {
         if (!user) return;
 
         // ★ КЭШ на 10 минут
-        let data = Cache.getAggregate('communityAchievements');
+        let data = Cache.getAggregate('communityAchievements:'+user.uid);
 
         if (!data) {
-            const snapshot = await firebase.firestore().collection('users').get();
-            const totalUsers = snapshot.size;
-
-            const counts = {
-                friendly: 0, marathoner: 0, fitnessMaster: 0,
-                unstoppable: 0, ironEndurance: 0, masterOfStyles: 0, vip: 0
-            };
-            let myAchievements = {};
-
-            snapshot.forEach(doc => {
-                const d = doc.data();
-                const ach = d.achievements || {};
-                if (doc.id === user.uid) myAchievements = ach;
-                for (const key in counts) {
-                    if (ach[key] === true) counts[key]++;
-                }
-            });
-
+            const totalUsers = Cache.getAggregate('usersCount') ?? await countProfiles();
+            const counts = {};
+            const profile = await getUserProfile(user.uid);
+            const myAchievements = profile.data?.achievements || {};
+            await Promise.all(Object.keys(achievementsMap).map(async key=>{
+                counts[key] = await countProfiles('achievements.'+key);
+            }));
             data = { counts, totalUsers, myAchievements };
-            Cache.setAggregate('communityAchievements', data);
+            Cache.setAggregate('communityAchievements:'+user.uid, data);
         }
 
         // ★ Рендер
@@ -17189,7 +17070,7 @@ container.innerHTML = `
         return;
     }
 
-    container.innerHTML = list.map(p => {
+    const programCard = p => {
         const catIconMap = {
             'Пресс': 'press', 'Ноги': 'legs', 'Ягодицы': 'woman',
             'Руки': 'bodybuilding', 'Плечи': 'shoulder', 'Спина': 'back',
@@ -17237,7 +17118,11 @@ container.innerHTML = `
                 ${actionHtml}
             </div>
         `;
-    }).join('');
+    };
+    stopPages(container);
+    if (isEditing || list.length <= 12) container.innerHTML = list.map(programCard).join('');
+    else localPages(container,list,12,programCard);
+
 }
 
 function handleProgramClick(programId, event) {
@@ -18464,7 +18349,7 @@ function renderFriendProfileActions(mode, friendId, status) {
             actionBtn.onclick = async function() {
                 actionBtn.disabled = true;
                 actionBtn.textContent = 'Принятие...';
-                const requests = await getFriendRequests();
+                const requests = await getFriendRequests(friendId);
                 if (requests.success) {
                     const req = requests.data.find(r => r.from === friendId);
                     if (req) {
@@ -19355,24 +19240,40 @@ const BODY_PARAMS = [
 const MONTH_NAMES_RU = ['Январь','Февраль','Март','Апрель','Май','Июнь',
                         'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
+let measurementObserver, measurementJob;
+function scheduleBodyMeasurements() {
+    const chart = document.getElementById('bodyProgressChart');
+    if (!chart || !('IntersectionObserver' in window)) return loadBodyMeasurements();
+    measurementObserver?.disconnect();
+    measurementObserver = new IntersectionObserver(entries=>{
+        if (!entries.some(e=>e.isIntersecting)) return;
+        measurementObserver.disconnect();
+        measurementObserver = null;
+        loadBodyMeasurements();
+    },{rootMargin:'200px'});
+    measurementObserver.observe(chart);
+}
 async function loadBodyMeasurements() {
-    const user = await getFirebaseUser();
+    const user = firebase.auth().currentUser;
     if (!user) return;
-
+    const job = measurementJob = {};
     try {
-        const snap = await firebase.firestore()
-            .collection('measurements')
-            .where('userId', '==', user.uid)
-            .orderBy('date', 'desc')
-            .limit(300)
-            .get();
-
         const list = [];
-        snap.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
-
+        const query = firebase.firestore().collection('measurements').where('userId','==',user.uid);
+        try {
+            await scanPages(query.orderBy('date','desc'),doc=>list.push({...doc.data(),id:doc.id}),40);
+        } catch (error) {
+            if (error.code !== 'failed-precondition') throw error;
+            list.length=0;
+            await scanPages(query,doc=>list.push({...doc.data(),id:doc.id}),40);
+            list.sort((a,b)=>new Date(b.date)-new Date(a.date));
+        }
+        if (job !== measurementJob || user.uid !== firebase.auth().currentUser?.uid) return;
         FirstRun.refreshMeasurements(user.uid,list);
         _cachedMeasurements = list;
         renderBodyProgress(list);
+        if (document.getElementById('bodyProgressViewModal')?.classList.contains('modal-overlay-visible'))
+            renderBodyProgressView();
     } catch (e) {
         console.error('Ошибка загрузки замеров:', e);
     }
@@ -19661,6 +19562,7 @@ function scrollToBodyProgress() {
     closeModal('bodyProgressInfoModal');
     setTimeout(() => {
         // Сброс на вес при каждом открытии
+        if (measurementObserver) { measurementObserver.disconnect(); measurementObserver = null; loadBodyMeasurements(); }
         _bodyViewSelectedParam = 'weight';
         renderBodyProgressView();
         openModal('bodyProgressViewModal');
@@ -19837,6 +19739,7 @@ function renderBodyViewHistory() {
     const param = BODY_PARAMS.find(p => p.key === _bodyViewSelectedParam);
     if (!param) return;
 
+    stopPages(container);
     const items = (_cachedMeasurements || [])
         .filter(m => typeof m[param.key] === 'number' && m[param.key] > 0)
         .sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -19846,7 +19749,7 @@ function renderBodyViewHistory() {
         return;
     }
 
-    container.innerHTML = items.map(m => {
+    localPages(container,items,15,m=>{
 const d = new Date(m.date);
 const dateStr = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -19866,7 +19769,7 @@ return `
                 </div>
             </div>
         `;
-    }).join('');
+    });
 }
 
 function editMeasurement(id) {
@@ -20582,125 +20485,32 @@ document.addEventListener('DOMContentLoaded', () => {
 async function loadFeed() {
     const container = document.getElementById('feedContainer');
     if (!container) return;
-    container.innerHTML = `<div class="feed-container">${Skeleton.feedPostList(3)}</div>`;
-
-    try {
-        const user = await getFirebaseUser();
-        if (!user) {
-            container.innerHTML = `
-                <div class="empty-state">
-                    <span class="empty-icon">🔒</span>
-                    <h3 class="empty-title">Авторизуйтесь</h3>
-                    <p class="empty-text">Войдите, чтобы увидеть ленту.</p>
-                </div>`;
-            return;
+    const user = firebase.auth().currentUser;
+    if (!user) {stopPages(container);container.textContent='Войдите, чтобы увидеть ленту.';return;}
+    const currentUserId = user.uid, mine = _feedFilter === 'my', term = _feedSearchQuery;
+    const posts = firebase.firestore().collection('posts');
+    const newest = posts.orderBy('createdAt','desc');
+    let query = mine ? posts.where('userId','==',user.uid).orderBy('createdAt','desc') : newest;
+    const seen = new Set();
+    _feedPosts = [];
+    const top = document.getElementById('feedScrollTopBtn');
+    if (top) top.style.display = 'none';
+    async function read(cursor) {
+        let page;
+        try { page = await queryPage(query,cursor,8); }
+        catch (e) {
+            if (!mine || cursor || e.code !== 'failed-precondition') throw e;
+            query = newest;
+            page = await queryPage(query,null,8);
         }
-
-// Фильтр «Моя» — только свои посты
-let allowedIds = null;
-if (_feedFilter === 'my') {
-    allowedIds = [user.uid];
-}
-
-        // Запрос постов
-        const snapshot = await firebase.firestore()
-            .collection('posts')
-            .orderBy('createdAt', 'desc')
-            .limit(50)
-            .get();
-
-        _feedPosts = [];
-        snapshot.forEach(doc => {
-const data = doc.data();
-
-// Не показываем технические записи для передачи программ
-if (
-    data.contentType === 'program' &&
-    data.programData &&
-    !data.imageData
-) return;
-
-if (allowedIds && !allowedIds.includes(data.userId)) return;
-
-_feedPosts.push({ id: doc.id, ...data });
-        });
-
-        renderFeed();
-    } catch (error) {
-        console.error('❌ Ошибка загрузки ленты:', error);
-        let message = 'Ошибка загрузки. Проверьте интернет.';
-        if (error.code === 'failed-precondition' && error.message.includes('index')) {
-            message = 'Требуется создать индекс в Firebase (posts + createdAt).';
-        }
-        container.innerHTML = `
-            <div class="empty-state">
-                <span class="empty-icon">⚠️</span>
-                <h3 class="empty-title">Не удалось загрузить</h3>
-                <p class="empty-text">${message}</p>
-            </div>`;
+        const rows = page.rows.map(d=>({...d.data(),id:d.id})).filter(p=>
+            (!mine || p.userId===currentUserId) &&
+            !(p.contentType==='program' && p.programData && !p.imageData) &&
+            (!term || [p.workoutTitle,p.userName].some(v=>String(v||'').toLowerCase().includes(term))));
+        return {...page, rows:uniqueRows(rows,seen)};
     }
-}
-window.loadFeed = loadFeed;
-
-/**
- * Рендер постов (с поиском и лайками)
- */
-function renderFeed() {
-    const container = document.getElementById('feedContainer');
-    if (!container) return;
-
-    const scrollTopBtn = document.getElementById('feedScrollTopBtn');
-
-    // ★ Поиск поверх уже отфильтрованного _feedPosts
-    const displayPosts = _feedPosts.filter(post => {
-        if (!_feedSearchQuery) return true;
-        const title = (post.workoutTitle || '').toLowerCase();
-        const author = (post.userName || '').toLowerCase();
-        return title.includes(_feedSearchQuery) || author.includes(_feedSearchQuery);
-    });
-
-    if (scrollTopBtn) {
-        scrollTopBtn.style.display = (_feedFilter === 'all' && displayPosts.length > 0)
-            ? 'flex' : 'none';
-    }
-
-if (displayPosts.length === 0) {
-    const noPosts = _feedPosts.length === 0;
-    const isSearch = _feedSearchQuery && !noPosts;
-
-    let title, text, actionHtml = '';
-
-    if (noPosts) {
-        if (_feedFilter === 'my') {
-            title = 'Пока нет ваших постов';
-            text = 'Поделитесь своей тренировкой — покажите прогресс друзьям!';
-        } else {
-            title = 'Пока нет постов';
-            text = 'Станьте первым, кто поделится тренировкой!';
-        }
-        actionHtml = `
-            <button class="btn btn-primary" onclick="tryOpenCreatePostModal()">
-                <i class="fa-solid fa-plus"></i> Сделать пост
-            </button>`;
-    } else {
-        title = 'Ничего не найдено';
-        text = 'По вашему запросу ничего не найдено';
-    }
-
-    container.innerHTML = `
-        <div class="empty-state">
-            <span class="empty-icon">${noPosts ? '📷' : '🔍'}</span>
-            <h3 class="empty-title">${title}</h3>
-            <p class="empty-text">${text}</p>
-            ${actionHtml}
-        </div>`;
-    return;
-}
-
-    const currentUser = firebase.auth().currentUser;
-    const currentUserId = currentUser ? currentUser.uid : null;
-
-    container.innerHTML = displayPosts.map(post => {
+    return showPages(container,read,rows=>{
+        const html = rows.map(post=>{
         const isMe = post.userId === currentUserId;
         const avatarSrc = post.userGender === 'female'
             ? 'images/avatar-woman.png'
@@ -20715,7 +20525,7 @@ if (displayPosts.length === 0) {
         const likeCount = likes.length;
 
         return `
-            <div class="feed-post" data-post-id="${post.id}">
+            <div class="feed-post" style="content-visibility:auto;contain-intrinsic-size:auto 480px" data-post-id="${post.id}">
                 <div class="feed-post-header"
                      style="cursor:pointer;"
                      onclick="openPostAuthorProfile('${post.userId}', event)">
@@ -20798,7 +20608,40 @@ ${post.shareLink || post.programShareLink ? `
                 </div>
             </div>
         `;
-    }).join('');
+        }).join('');
+        _feedPosts.push(...rows);
+        if (top && !mine && _feedPosts.length) top.style.display='flex';
+        return html;
+    },feedEmpty(!term),Skeleton.feedPostList(2));
+}
+window.loadFeed = loadFeed;
+function feedEmpty(noPosts) {
+    let title, text, actionHtml = '';
+
+    if (noPosts) {
+        if (_feedFilter === 'my') {
+            title = 'Пока нет ваших постов';
+            text = 'Поделитесь своей тренировкой — покажите прогресс друзьям!';
+        } else {
+            title = 'Пока нет постов';
+            text = 'Станьте первым, кто поделится тренировкой!';
+        }
+        actionHtml = `
+            <button class="btn btn-primary" onclick="tryOpenCreatePostModal()">
+                <i class="fa-solid fa-plus"></i> Сделать пост
+            </button>`;
+    } else {
+        title = 'Ничего не найдено';
+        text = 'По вашему запросу ничего не найдено';
+    }
+
+    return  `
+        <div class="empty-state">
+            <span class="empty-icon">${noPosts ? '📷' : '🔍'}</span>
+            <h3 class="empty-title">${title}</h3>
+            <p class="empty-text">${text}</p>
+            ${actionHtml}
+        </div>`;
 }
 
 // =================== СЧЁТЧИК СКАЧИВАНИЙ ТРЕНИРОВКИ ===================
@@ -20933,28 +20776,25 @@ function updateFeedLikeButton(postId, likes, userId, animate = false) {
 function initFeedSearch() {
     const input = document.getElementById('feedSearchInput');
     const btn = document.getElementById('feedSearchBtn');
-    if (!input || !btn) return;
+    if (!input || !btn || input._paged) return;
+    input._paged = true;
 
     let timer = null;
     input.addEventListener('input', () => {
         clearTimeout(timer);
         timer = setTimeout(() => {
             _feedSearchQuery = input.value.trim().toLowerCase();
-            renderFeed();
+            loadFeed();
         }, 200);
     });
 
-    btn.addEventListener('click', () => {
+    const submit = () => {
+        clearTimeout(timer);
         _feedSearchQuery = input.value.trim().toLowerCase();
-        renderFeed();
-    });
-
-    input.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-            _feedSearchQuery = input.value.trim().toLowerCase();
-            renderFeed();
-        }
-    });
+        loadFeed();
+    };
+    btn.addEventListener('click',submit);
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit();}});
 }
 
 async function openPostAuthorProfile(userId, event) {
@@ -21439,7 +21279,11 @@ async function deletePost(postId, event) {
             try {
                 await firebase.firestore().collection('posts').doc(postId).delete();
                 _feedPosts = _feedPosts.filter(p => p.id !== postId);
-                renderFeed();
+                const feed = document.getElementById('feedContainer');
+                feed?.querySelectorAll('.feed-post').forEach(node=>{
+                    if (node.dataset.postId === postId) node.remove();
+                });
+                if (!_feedPosts.length) loadFeed();
                 showToast('🗑️ Пост удалён');
             } catch (error) {
                 console.error('Ошибка удаления:', error);
@@ -23024,6 +22868,7 @@ function renderWorkoutHistory() {
     const resetBtn = document.getElementById('historyResetBtn');
     if (!container) return;
 
+    stopPages(container);
     const filtered = filterHistoryWorkouts();
     const total = _historyAllWorkouts.length;
     const found = filtered.length;
@@ -23067,7 +22912,7 @@ if (total === 0) {
     }
 
     // ★ Рендер
-    container.innerHTML = filtered.map(w => {
+    localPages(container,filtered,20,w=>{
         const totalEx = w.exercises?.length || 0;
         const completedEx = w.exercises?.filter(e => e.completed === true).length || 0;
         const xpEarned = w.xpEarned || 0;
@@ -23081,7 +22926,7 @@ if (total === 0) {
             </div>
             <div class="history-item-details">${detailsText}</div>
         </div>`;
-    }).join('');
+    });
 }
 
 // =================== МОДАЛКА: ФУНКЦИЯ НЕ ДОСТУПНА ===================
@@ -25197,9 +25042,7 @@ renderHistory() {
         return;
     }
 
-    container.innerHTML = history
-        .map(c => this._renderCard(c, myId, true))
-        .join('');
+    localPages(container,history,12,c=>this._renderCard(c,myId,true));
 },
 
 openHistoryDetail(challengeId) {

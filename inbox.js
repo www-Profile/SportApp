@@ -311,6 +311,7 @@ $('notificationsStatus').textContent =
     function rows() {
         return [...(account?.rows.values()||[])].filter(r=>!r.hidden && live(r.at)).sort((a,b)=>b.at-a.at);
     }
+    let shown = 20;
     function render() {
         const all=rows(), count=all.filter(x=>!x.seen).length;
         $('inboxCount').textContent=count ? 'Новых: '+count : 'Новых нет';
@@ -323,13 +324,20 @@ $('notificationsStatus').textContent =
         const today=new Date(),yesterday=new Date();
         yesterday.setDate(today.getDate()-1);
         let last='';
-        for(const r of all) {
+        for(const r of all.slice(0,shown)) {
             const d=new Date(r.at),day=d.toDateString();
             if(last!==day) {
                 last=day;
                 el(list,'h3','',day===today.toDateString()?'Сегодня':day===yesterday.toDateString()?'Вчера':d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}));
             }
             card(account,r);
+        }
+        if (all.length>shown) {
+            const more = button(list,'btn btn-secondary','Показать ещё',()=>{
+                shown+=20;
+                render();
+            });
+            more.style.width='100%';
         }
         if(!list.children.length) el(list,'p','','Уведомлений пока нет');
         list.scrollTop=top;
@@ -345,6 +353,7 @@ $('notificationsStatus').textContent =
     };
     settings.onclick=()=>{
         status();
+        shown = 20;
         panel.showModal();
         render();
         list.scrollTop=0;

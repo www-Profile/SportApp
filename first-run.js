@@ -103,8 +103,8 @@ if (!publicDoc.exists)
         const returning =
             data.state.stage === 'done' || (data.state.stage === 'rules' && !data.state.signupName);
         data.returnGreeting = fullLogin && returning;
-        const snap = await db.collection('measurements').where('userId', '==', uid).get({ source: 'server' });
-        data.params = latestParameters(snap.docs.map((doc) => doc.data()));
+        // The statistics view supplies measurements via refreshMeasurements on demand.
+        data.params = {};
         if (firebase.auth().currentUser?.uid === uid) {
             session = data;
             applyInventory(uid, data.profile.inventory);

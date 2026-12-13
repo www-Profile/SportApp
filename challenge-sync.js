@@ -132,13 +132,28 @@
         const start=ms(c.startedAt), end=Math.min(Date.now(),ms(c.endDate));
         const events=[];
         await Promise.all(players.map(async p=>{
-            const snap=await db.collection('workouts').where('userId','==',p.id).get({source:'server'});
-            if (snap.metadata?.hasPendingWrites) throw Error('Workout not committed');
-            snap.forEach(doc=>{
-                const w=doc.data(), at=ms(w.date);
-                if (at>start && at<=end && !(ms(w.createdAt)<=start))
-                    events.push({at,id:p.id,value:points(w,c.type)});
-            });
+            const base=db.collection('workouts').where('userId','==',p.id);
+            let query=base.where('createdAt','>',new Date(Math.floor(start))).orderBy('createdAt','desc');
+            let cursor;
+            do {
+                let snap;
+                try {
+                    snap=await (cursor?query.startAfter(cursor):query).limit(40).get({source:'server'});
+                } catch (e) {
+                    if (cursor || e.code!=='failed-precondition' || query===base) throw e;
+                    // Older projects may lack the userId + createdAt index.
+                    query=base;
+                    continue;
+                }
+                if (snap.metadata?.hasPendingWrites) throw Error('Workout not committed');
+                snap.forEach(doc=>{
+                    const w=doc.data(), at=ms(w.date);
+                    if (at>start && at<=end && !(ms(w.createdAt)<=start))
+                        events.push({at,id:p.id,value:points(w,c.type)});
+                });
+                if (snap.size<40) break;
+                cursor=snap.docs.at(-1);
+            } while (true);
         }));
         events.sort((a,b)=>a.at-b.at);
         const unit=c.type==='minutes'?60:1;
