@@ -7,7 +7,7 @@
     // Local civil days avoid DST shifts when comparing Mondays.
     const serial = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
     const weekday = (n) => (((n + 3) % 7) + 7) % 7;
-    let selectedDay = null;
+    let sorter;
     let today = serial(new Date()),
         ref,
         unsubscribe,
@@ -17,8 +17,7 @@
         loading = false,
         failed = false,
         raw,
-        plan,
-        reminder;
+        plan;
     const monday = () => today - weekday(today);
     const week = () => ((((monday() - plan.start) / 7) % plan.weeks) + plan.weeks) % plan.weeks;
     const current = () => week() * 7 + weekday(today);
@@ -52,7 +51,7 @@
         const b = button(p, '', fn, 'wp-icon');
         b.setAttribute('aria-label', label);
         b.title = label;
-        el(b, 'i', '', 'fa-solid fa-' + name);
+        el(b, 'i', '', name === 'trash' ? 'fa-regular fa-trash-can' : 'fa-solid fa-' + name);
         return b;
     }
     function catalog() {
@@ -134,7 +133,7 @@
             w = week(),
             now = current(),
             ended = plan.repeat === false && monday() >= plan.start + plan.weeks * 7;
-        reminder = null;
+
         if (ended) {
             el(body, 'p', 'План завершён', 'modal-text');
             button(body, 'Начать новый цикл', () => settings(true));
@@ -163,15 +162,14 @@
                     counts.set(k, counts.get(k) - 1);
                 }
             });
-        const time = plan.days[now]?.time;
-        if (time && rows(now).some((_, j) => !done.has(now + ':' + j))) reminder = time;
         const header = el(body, 'div', '', 'wp-line');
         el(
             header,
             'strong',
             rows(now).length
-                ? (rows(now).length === 1 ? 'Сегодня тренировка' : 'Сегодня тренировки') +
-                      (time ? ' · ' + time : '')
+                ? rows(now).length === 1
+                    ? 'Сегодня тренировка'
+                    : 'Сегодня тренировки'
                 : 'Сегодня отдых',
         );
         icon(header, 'gear', 'Настройки плана', () => settings());
@@ -189,18 +187,7 @@
             const list = rows(i),
                 rest = plan.days[i]?.rest,
                 item = map.get(list[0]);
-            const b = button(
-                grid,
-                '',
-                () => {
-                    selectedDay = i;
-                    grid.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
-                    b.setAttribute('aria-pressed', 'true');
-                    edit(i);
-                },
-                'wp-day',
-            );
-            b.setAttribute('aria-pressed', String(selectedDay === i));
+            const b = button(grid, '', () => edit(i), 'wp-day');
             b.setAttribute('aria-haspopup', 'dialog');
             if (i === now) b.setAttribute('aria-current', 'date');
             const complete = list.length && list.every((x, j) => done.has(i + ':' + j));
@@ -244,6 +231,8 @@
         });
     }
     function dialog(title) {
+        sorter?.destroy();
+        sorter = null;
         modal.replaceChildren();
         el(modal, 'h2', title, 'modal-title').id = 'planTitle';
         openModal('planModal');
@@ -300,9 +289,10 @@
             map = catalog();
         let list = [...rows(i)],
             rest = !!plan.days[i]?.rest;
-        dialog(days[i % 7] + (plan.weeks > 1 ? ' · Неделя ' + (1 + Math.floor(i / 7)) : ''));
-        const lines = el(modal, 'div');
-        const select = picker(modal, 'Тренировка');
+        dialog(days[i % 7]);
+        el(modal, 'div', 'Список тренировок', 'wp-list-title');
+        const lines = el(modal, 'div', '', 'wp-list');
+        const select = picker(modal, 'Добавить тренировку');
         option(select, 'Выберите тренировку', '');
         const restOption = option(select, 'День отдыха', 'rest');
         const groups = new Map();
@@ -329,46 +319,53 @@
             }
             select.value = '';
         };
-        const field = el(modal, 'label', 'Напомнить в открытом приложении', 'wp-field');
-        const clock = el(field, 'input');
-        clock.type = 'time';
-        clock.value = next.days[i]?.time || '';
+        function move(from, to) {
+            if (from === to || to < 0 || to >= list.length) return;
+            list.splice(to, 0, list.splice(from, 1)[0]);
+            draw();
+        }
         function draw() {
             lines.replaceChildren();
-            field.hidden = !list.length;
             restOption.hidden = !!list.length || rest;
             if (rest) {
-                const row = el(lines, 'div', '', 'wp-line');
+                const row = el(lines, 'div', '', 'wp-entry');
                 el(row, 'span', 'День отдыха');
-                button(
-                    row,
-                    'Убрать',
-                    () => {
-                        rest = false;
-                        draw();
-                    },
-                    'wp-link',
-                );
+                icon(row, 'trash', 'Убрать день отдыха', () => {
+                    rest = false;
+                    draw();
+                });
             }
-
-            select.parentNode.firstChild.textContent = list.length ? 'Добавить ещё' : 'Тренировка';
             list.forEach((key, j) => {
-                const row = el(lines, 'div', '', 'wp-line');
-                el(row, 'span', map.get(key)?.title || 'Тренировка удалена');
-                if (j)
-                    icon(row, 'arrow-up', 'Переместить выше', () => {
-                        [list[j - 1], list[j]] = [list[j], list[j - 1]];
-                        draw();
-                    });
-                icon(row, 'trash', 'Убрать тренировку', () => {
+                const title = map.get(key)?.title || 'Тренировка удалена';
+                const row = el(lines, 'div', '', 'wp-entry');
+                const handle = icon(row, 'bars', 'Переместить: ' + title, () => {});
+                handle.classList.add('wp-grab');
+                handle.disabled = list.length === 1;
+                handle.onkeydown = (e) => {
+                    if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+                    e.preventDefault();
+                    const to = j + (e.key === 'ArrowUp' ? -1 : 1);
+                    move(j, to);
+                    lines.children[to]?.querySelector('.wp-grab').focus();
+                };
+                el(row, 'span', title);
+                icon(row, 'trash', 'Убрать: ' + title, () => {
                     list.splice(j, 1);
                     draw();
                 });
             });
         }
         draw();
+        if (typeof Sortable !== 'undefined')
+            sorter = new Sortable(lines, {
+                handle: '.wp-grab',
+                draggable: '.wp-entry',
+                animation: 150,
+                ghostClass: 'sortable-ghost',
+                onEnd: ({ oldIndex, newIndex }) => move(oldIndex, newIndex),
+            });
         actions(modal, () => {
-            next.days[i] = { items: list, rest, time: list.length ? clock.value : '' };
+            next.days[i] = { items: list, rest };
             return save(next);
         });
     }
@@ -436,7 +433,8 @@
         history = [];
         failed = loading = false;
         root.hidden = true;
-        selectedDay = null;
+        sorter?.destroy();
+        sorter = null;
         ref = plan = null;
         body.replaceChildren();
         modal.replaceChildren();
@@ -456,8 +454,6 @@
                     return;
                 }
 
-                if (selectedDay >= plan.weeks * 7 || (plan.compact && Math.floor(selectedDay / 7) !== week()))
-                    selectedDay = null;
                 root.hidden = false;
                 render();
             },
@@ -475,12 +471,6 @@
         if (document.hidden || !plan) return;
         const d = new Date();
         if (serial(d) !== today) refresh();
-        if (!reminder || loading || d.toTimeString().slice(0, 5) !== reminder) return;
-        const key = accountKey('weeklyReminder', ref.id),
-            stamp = today + '-' + reminder;
-        if (localStorage.getItem(key) === stamp) return;
-        localStorage.setItem(key, stamp);
-        showToast('⏰ Пора тренироваться! Откройте план тренировок.', 8000);
     }
     setInterval(tick, 15000);
     window.addEventListener('weekly-saved', ({ detail }) => {
