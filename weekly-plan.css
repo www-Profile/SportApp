@@ -1,39 +1,39 @@
 #weeklyPlan,
-#planModal {
+:is(#planModal, #planClearModal) {
     --wp-edge: var(--light-grey);
     --wp-bg: var(--white);
     --wp-text: var(--dark);
-    --wp-soft: color-mix(in srgb, var(--accent) 10%, var(--wp-bg));
+
     color: var(--wp-text);
     font-size: 0.8rem;
 }
-body.theme-dark-mode :is(#weeklyPlan, #planModal) {
+body.theme-dark-mode :is(#weeklyPlan, :is(#planModal, #planClearModal)) {
     --wp-edge: var(--border-color);
     --wp-bg: var(--bg-secondary);
     --wp-text: var(--text-primary);
 }
 #weeklyPlan[hidden],
-#planModal [hidden] {
+:is(#planModal, #planClearModal) [hidden] {
     display: none;
 }
 #weeklyPlan:not(.open) #planBody {
     visibility: hidden;
 }
 #planBody,
-#planModal .modal-content {
+:is(#planModal, #planClearModal) .modal-content {
     border-radius: 14px;
     background: var(--wp-bg);
     box-shadow: var(--shadow-card);
 }
 #weeklyPlan.open #planBody,
-#planModal .modal-content {
+:is(#planModal, #planClearModal) .modal-content {
     padding: 0.65rem 0.8rem 0.8rem;
     border: 1.5px solid var(--wp-edge);
 }
-body.theme-dark-mode :is(#planBody, #planModal .modal-content) {
+body.theme-dark-mode :is(#planBody, :is(#planModal, #planClearModal) .modal-content) {
     box-shadow: var(--shadow-card-dark);
 }
-#planModal .modal-content {
+:is(#planModal, #planClearModal) .modal-content {
     max-width: 410px;
     padding: 1rem;
 }
@@ -97,11 +97,11 @@ body.theme-dark-mode :is(#planBody, #planModal .modal-content) {
 .wp-tools .wp-icon:first-child {
     color: var(--danger, #d33);
 }
-.wp-tools .wp-icon[aria-pressed='true'] {
-    background: var(--wp-soft);
+#planClearModal {
+    z-index: 2100;
 }
 .wp-tools .wp-icon:disabled {
-    opacity: 0.4;
+    opacity: 1;
     cursor: default;
 }
 .wp-empty {
@@ -212,7 +212,7 @@ body.theme-dark-mode :is(#planBody, #planModal .modal-content) {
     align-items: center;
     gap: 0.45rem;
     min-height: 40px;
-    border-bottom: 1px solid var(--wp-edge);
+    border-radius: 10px;
 }
 .wp-entry span {
     flex: 1;

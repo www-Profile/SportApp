@@ -185,7 +185,7 @@
         for (let i = 0; i < plan.weeks * 7; i++) {
             if (plan.compact && Math.floor(i / 7) !== w) continue;
             const list = rows(i),
-                rest = plan.days[i]?.rest,
+                rest = !!plan.days[i] && !list.length,
                 item = map.get(list[0]);
             const b = button(grid, '', () => edit(i), 'wp-day');
             b.setAttribute('aria-haspopup', 'dialog');
@@ -230,7 +230,19 @@
             el(b, 'span', completed ? '✓ Выполнено' : item ? 'Открыть ›' : 'Изменить');
         });
     }
+    // Reopening a day during the closing animation must cancel its pending hide.
+    let hideTimer;
+    function hidePlan() {
+        clearTimeout(hideTimer);
+        overlay.classList.remove('modal-overlay-visible');
+        overlay.classList.add('modal-overlay-closing');
+        hideTimer = setTimeout(() => {
+            overlay.style.display = 'none';
+            overlay.classList.remove('modal-overlay-closing');
+        }, 600);
+    }
     function dialog(title) {
+        clearTimeout(hideTimer);
         sorter?.destroy();
         sorter = null;
         modal.replaceChildren();
@@ -238,14 +250,14 @@
         openModal('planModal');
         modal.scrollTop = 0;
     }
-    function actions(p, fn, label = 'Сохранить') {
+    function actions(p, fn, cancel = () => hidePlan()) {
         const group = el(p, 'div', '', 'wp-actions');
-        button(group, 'Отмена', () => closeModal('planModal'));
+        const back = button(group, 'Отмена', cancel);
         const save = button(
             group,
-            label,
+            'Сохранить',
             async () => {
-                save.disabled = true;
+                back.disabled = save.disabled = true;
                 try {
                     await fn();
                 } catch (err) {
@@ -255,7 +267,7 @@
                             : 'Не удалось сохранить план. Проверьте подключение.',
                     );
                 } finally {
-                    save.disabled = false;
+                    back.disabled = save.disabled = false;
                 }
             },
             'btn btn-primary',
@@ -271,7 +283,7 @@
                 if (s.get('settings.weeklyPlan') !== version) throw Error('stale');
                 tx.update(target, { 'settings.weeklyPlan': JSON.stringify(next) });
             });
-            closeModal('planModal');
+            hidePlan();
         };
     }
     function picker(p, label) {
@@ -287,14 +299,13 @@
         const save = writer(),
             next = structuredClone(plan),
             map = catalog();
-        let list = [...rows(i)],
-            rest = !!plan.days[i]?.rest;
+        const list = [...rows(i)];
         dialog(days[i % 7]);
         el(modal, 'div', 'Список тренировок', 'wp-list-title');
         const lines = el(modal, 'div', '', 'wp-list');
         const select = picker(modal, 'Добавить тренировку');
         option(select, 'Выберите тренировку', '');
-        const restOption = option(select, 'День отдыха', 'rest');
+
         const groups = new Map();
         for (const [key, item] of map) {
             if (!groups.has(item.group)) {
@@ -306,15 +317,11 @@
         }
         select.onchange = () => {
             if (!select.value) return;
-            if (select.value === 'rest') {
-                rest = true;
-                draw();
-            } else if (map.get(select.value)?.params.isPremium && !hasPremium())
+            if (map.get(select.value)?.params.isPremium && !hasPremium())
                 showToast('Для этой тренировки нужен Premium');
             else if (list.length >= 12) showToast('До 12 тренировок в день');
             else {
                 list.push(select.value);
-                rest = false;
                 draw();
             }
             select.value = '';
@@ -326,14 +333,9 @@
         }
         function draw() {
             lines.replaceChildren();
-            restOption.hidden = !!list.length || rest;
-            if (rest) {
+            if (!list.length) {
                 const row = el(lines, 'div', '', 'wp-entry');
                 el(row, 'span', 'День отдыха');
-                icon(row, 'trash', 'Убрать день отдыха', () => {
-                    rest = false;
-                    draw();
-                });
             }
             list.forEach((key, j) => {
                 const title = map.get(key)?.title || 'Тренировка удалена';
@@ -364,11 +366,71 @@
                 ghostClass: 'sortable-ghost',
                 onEnd: ({ oldIndex, newIndex }) => move(oldIndex, newIndex),
             });
-        actions(modal, () => {
-            next.days[i] = { items: list, rest };
+        function commit(items) {
+            next.days[i] = { items, rest: items.length === 0 };
             return save(next);
-        });
+        }
+        actions(
+            modal,
+            () => commit(list),
+            async () => {
+                // Cancel discards draft workouts, but a newly visited empty day becomes rest.
+                if (next.days[i]) return hidePlan();
+                modal.inert = true;
+                try {
+                    await commit([]);
+                } catch {
+                    hidePlan();
+                    showToast('Не удалось отметить день отдыха.');
+                } finally {
+                    modal.inert = false;
+                }
+            },
+        );
     }
+    const overlay = document.getElementById('planModal');
+    const confirmLayer = el(document.body, 'div', '', 'modal-overlay');
+    confirmLayer.id = 'planClearModal';
+    confirmLayer.style.display = 'none';
+    confirmLayer.setAttribute('role', 'alertdialog');
+    confirmLayer.setAttribute('aria-modal', 'true');
+    confirmLayer.setAttribute('aria-labelledby', 'planClearTitle');
+    const question = el(confirmLayer, 'div', '', 'modal-content');
+    el(question, 'h2', 'Очистить план?', 'modal-title').id = 'planClearTitle';
+    el(question, 'p', 'Расписание всех недель будет удалено. История тренировок сохранится.', 'modal-text');
+    const confirmActions = el(question, 'div', '', 'wp-actions');
+    const erase = button(confirmActions, 'Очистить', null, 'btn btn-danger');
+    const dismiss = button(confirmActions, 'Отмена', null);
+    function closeQuestion(returnFocus) {
+        closeModal(confirmLayer.id);
+        setTimeout(() => {
+            overlay.inert = false;
+            if (returnFocus) overlay.querySelector('.wp-tools button')?.focus();
+        }, 600);
+    }
+    dismiss.onclick = () => closeQuestion(true);
+    function askToClear(save) {
+        overlay.inert = true;
+        erase.onclick = async () => {
+            erase.disabled = dismiss.disabled = true;
+            try {
+                await save(empty());
+                closeQuestion(false);
+            } catch {
+                showToast('Не удалось очистить план. Откройте настройки заново.');
+            } finally {
+                erase.disabled = dismiss.disabled = false;
+            }
+        };
+        openModal(confirmLayer.id);
+        dismiss.focus({ preventScroll: true });
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (confirmLayer.classList.contains('modal-overlay-visible')) dismiss.click();
+        else if (overlay.classList.contains('modal-overlay-visible') && !overlay.inert && !modal.inert)
+            modal.querySelector('.wp-actions button')?.click();
+    });
     function settings(restart = false) {
         const save = writer(),
             next = structuredClone(plan);
@@ -377,18 +439,7 @@
         ['1 неделя', '2 недели', '3 недели', '4 недели'].forEach((x, i) => option(select, x, i + 1));
         select.value = String(plan.weeks);
         const tools = el(modal, 'div', '', 'wp-tools');
-        icon(tools, 'trash', 'Очистить план', () => {
-            dialog('Очистить план?');
-            el(modal, 'p', 'Расписание всех недель будет удалено. История тренировок сохранится.', 'modal-text');
-            const group = el(modal, 'div', '', 'wp-actions');
-            button(
-                group,
-                'Очистить',
-                () => save(empty()).catch(() => showToast('Не удалось очистить план')),
-                'btn btn-danger',
-            );
-            button(group, 'Отмена', () => closeModal('planModal'));
-        });
+        icon(tools, 'trash', 'Очистить план', () => askToClear(save));
         const calendar = icon(tools, 'calendar-days', 'Показывать только текущую неделю', () => {
             next.compact = !next.compact;
             updateView();
@@ -438,7 +489,11 @@
         ref = plan = null;
         body.replaceChildren();
         modal.replaceChildren();
-        document.getElementById('planModal').style.display = 'none';
+        overlay.inert = modal.inert = false;
+        for (const layer of [confirmLayer, overlay]) {
+            layer.classList.remove('modal-overlay-visible', 'modal-overlay-closing');
+            layer.style.display = 'none';
+        }
         if (!user) return;
         const target = (ref = firebase.firestore().collection('accountOnboarding').doc(user.uid));
         unsubscribe = target.onSnapshot(
