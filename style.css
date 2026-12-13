@@ -2228,7 +2228,7 @@ body.theme-dark-mode #sessionRestTimer {
 /* =================== ПЛАШКА «ЧТО ЗНАЧИТ ЦВЕТ МЫШЦ?» ==================== */
 .session-muscles-hint {
     position: absolute;
-    left: 0rem;           /* ← отступ от левого края */
+    left: 0.4rem;           /* ← отступ от левого края */
     bottom: 0.4rem;
     transform: none;        /* ← убираем центрирование */
     display: inline-flex;
@@ -6161,7 +6161,7 @@ body.theme-dark-mode .upload-zone-placeholder .upload-zone-text {
 .session-timer-wrapper {
     position: absolute;
     top: 0.3rem;
-    right: 0rem;
+    right: 0.3rem;
     display: flex;
     flex-direction: row;         /* ← в одну строку */
     align-items: center;
@@ -8637,7 +8637,6 @@ body.theme-dark-mode .auth-address { background: var(--bg-secondary); }
     display: block;
 }
 
-#sessionSound,
 #soundPanel button:not(.btn) {
     border: 0;
     background: transparent;
@@ -8675,6 +8674,10 @@ body.theme-dark-mode .auth-address { background: var(--bg-secondary); }
     color: var(--dark);
 }
 
+body.theme-dark-mode .sound-row {
+    color: var(--text-primary);
+}
+
 .sound-row button {
     width: 30px;
     height: 30px;
@@ -8707,6 +8710,16 @@ body.theme-dark-mode .auth-address { background: var(--bg-secondary); }
     cursor: pointer;
 }
 
+body.theme-dark-mode .sound-row input {
+    background: linear-gradient(
+        to right,
+        var(--accent) 0%,
+        var(--accent) var(--progress, 0%),
+        var(--border-color) var(--progress, 0%),
+        var(--border-color) 100%
+    );
+}
+
 .sound-row input::-webkit-slider-thumb {
     -webkit-appearance: none;
     width: 14px;
@@ -8728,11 +8741,24 @@ body.theme-dark-mode .auth-address { background: var(--bg-secondary); }
 /* Кнопки */
 
 #soundReset {
-    padding: 10px;
+    margin: 1rem 0 0.5rem 0;
 }
 
 #soundDone {
     width: 100%;
+}
+
+#sessionSound {
+    position: absolute;
+    right: 100%;
+    width: 30px;
+    height: 30px;
+    font-size: 0.8rem;
+    background: transparent;
+    border: none;
+    color: var(--accent);
+    cursor: pointer;
+    padding: 0;
 }
 
 /* Компактная модалка во время тренировки */
