@@ -1,5 +1,5 @@
 // Параметры приглашений и коды входа не должны попадать в кеш.
-const CACHE_STATIC = 'sportapp-v33-static';
+const CACHE_STATIC = 'sportapp-v34-static';
 const PRECACHE_URLS = [
     "./",
     "./index.html",
