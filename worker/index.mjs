@@ -40,9 +40,15 @@ async function notify(req, env) {
     async function read(key, fields) {
         const url = new URL(base + key);
         for (const field of fields) url.searchParams.append('mask.fieldPaths', field);
-        const res = await fetch(url, {headers: {authorization}, redirect: 'error'});
-        if (res.ok) return res.json();
-        throw reply(502, (key.startsWith('accountOnboarding/') ? 'GATE_' : 'DOCUMENT_') + res.status);
+        const stage = key.startsWith('accountOnboarding/') ? 'GATE_' : 'DOCUMENT_';
+        let res;
+        try {
+            res = await fetch(url.href, {headers: {authorization}, redirect: 'manual'});
+        } catch { throw reply(502, stage + 'CONNECTION'); }
+        // Reject redirects without forwarding the bearer to another URL.
+        if (!res.ok) throw reply(502, stage + res.status);
+        try { return await res.json(); }
+        catch { throw reply(502, stage + 'JSON'); }
     }
     const doc = await read(collection + '/' + id, ['userId','createdAt','status']);
     const f = doc?.fields;
@@ -59,7 +65,7 @@ async function notify(req, env) {
     async function vk(method, params) {
         try {
             const res = await fetch('https://api.vk.com/method/' + method, {
-                method: 'POST', redirect: 'error',
+                method: 'POST', redirect: 'manual',
                 body: new URLSearchParams({access_token: env.SPORTAPP_VK_TOKEN.trim(), v: '5.199', ...params})
             });
             if (!res.ok) throw reply(502, 'VK_HTTP_' + res.status);
