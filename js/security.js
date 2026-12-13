@@ -122,3 +122,19 @@ async function hasPrivacyRules() {
     accessVersion = { uid, check, until: Date.now() + 60000 };
     return check;
 }
+
+async function checkSupportVK() {
+    try {
+        const user = firebase.auth().currentUser;
+        if (!user) return console.info('AUTH');
+        const state = await firebase.firestore().collection('accountOnboarding').doc(user.uid).get({source:'server'});
+        const id = state.get('supportGate')?.id;
+        if (!/^[a-zA-Z0-9]{20}$/.test(id)) return console.info('NO_REQUEST');
+        const res = await fetch('https://sportapp-vk.sportapp-f8a.workers.dev/check/supportMessages/' + id, {
+            headers: {Authorization: 'Bearer ' + await user.getIdToken(true)},
+            credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer'
+        });
+        const code = await res.text();
+        console.info('SportApp VK', res.status, /^[A-Z0-9_]{1,40}$/.test(code) ? code : 'UNKNOWN');
+    } catch { console.info('SportApp VK CONNECTION_ERROR'); }
+}

@@ -4,10 +4,10 @@ const base = 'https://firestore.googleapis.com/v1/projects/' + project + '/datab
 const headers = {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Headers': 'Authorization',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Cache-Control': 'no-store'
 };
-const reply = status => new Response(null, {status, headers});
+const reply = (status, code = null) => new Response(code, {status, headers});
 
 function subject(auth) {
     try {
@@ -22,15 +22,16 @@ function subject(auth) {
 async function notify(req, env) {
     const path = new URL(req.url).pathname;
     if (path === '/' && req.method === 'GET') return new Response('SportApp VK Worker');
-    const match = /^\/notify\/(supportMessages|premiumRequests)\/([a-zA-Z0-9]{20})$/.exec(path);
+    const check = path.startsWith('/check/');
+    const match = /^\/(?:notify|check)\/(supportMessages|premiumRequests)\/([a-zA-Z0-9]{20})$/.exec(path);
     if (!match) return reply(404);
     if (req.headers.get('Origin') !== origin) return reply(403);
     if (req.method === 'OPTIONS') return reply(204);
-    if (req.method !== 'POST') return reply(405);
+    if (req.method !== (check ? 'GET' : 'POST')) return reply(405);
     const authorization = req.headers.get('Authorization');
     const uid = subject(authorization);
-    if (!uid) return reply(401);
-    if (!env.SPORTAPP_VK_TOKEN || !/^[1-9]\d{0,14}$/.test(env.SPORTAPP_VK_PEER_ID)) return reply(503);
+    if (!uid) return reply(401, "AUTH");
+    if (!env.SPORTAPP_VK_TOKEN || !/^[1-9]\d{0,14}$/.test(env.SPORTAPP_VK_PEER_ID)) return reply(503, "CONFIG");
 
     // Firestore authenticates the original token and enforces owner access on both reads.
     const [, collection, id] = match;
@@ -39,38 +40,57 @@ async function notify(req, env) {
     async function read(key, fields) {
         const url = new URL(base + key);
         for (const field of fields) url.searchParams.append('mask.fieldPaths', field);
-        const res = await fetch(url, {headers: {authorization}, redirect: 'error', cache: 'no-store'});
+        const res = await fetch(url, {headers: {authorization}, redirect: 'error'});
         if (res.ok) return res.json();
-        if (![401,403,404].includes(res.status)) throw Error('Firestore unavailable');
+        throw reply(502, (key.startsWith('accountOnboarding/') ? 'GATE_' : 'DOCUMENT_') + res.status);
     }
     const doc = await read(collection + '/' + id, ['userId','createdAt','status']);
     const f = doc?.fields;
     const created = f?.createdAt?.timestampValue;
     const age = Date.now() - Date.parse(created);
     if (f?.userId?.stringValue !== uid || f.status?.stringValue !== (support ? 'new' : 'pending') ||
-        !(age >= -5000 && age <= 300000) ||
-        !(Math.abs(Date.parse(doc.createTime) - Date.parse(created)) <= 5000)) return reply(403);
+        !(age >= -5000 && age <= (check ? 86400000 : 300000)) ||
+        !(Math.abs(Date.parse(doc.createTime) - Date.parse(created)) <= 5000)) return reply(403, 'DOCUMENT_STATE');
     const state = await read('accountOnboarding/' + uid, [gate]);
     const entry = state?.fields?.[gate]?.mapValue?.fields;
-    if (entry?.id?.stringValue !== id || entry.at?.timestampValue !== created) return reply(403);
+    if (entry?.id?.stringValue !== id || entry.at?.timestampValue !== created) return reply(403, 'GATE_MISMATCH');
+
+    // Read-only diagnostic. Never return the conversation, tokens or VK error parameters.
+    async function vk(method, params) {
+        try {
+            const res = await fetch('https://api.vk.com/method/' + method, {
+                method: 'POST', redirect: 'error',
+                body: new URLSearchParams({access_token: env.SPORTAPP_VK_TOKEN.trim(), v: '5.199', ...params})
+            });
+            if (!res.ok) throw reply(502, 'VK_HTTP_' + res.status);
+            const data = await res.json();
+            if (Number.isInteger(data?.error?.error_code)) throw reply(502, 'VK_' + data.error.error_code);
+            return data?.response;
+        } catch (e) {
+            throw e instanceof Response ? e : reply(502, 'VK_CONNECTION');
+        }
+    }
+    if (check) {
+        const result = await vk('messages.getConversationsById', {peer_ids: env.SPORTAPP_VK_PEER_ID});
+        const item = result?.items?.[0];
+        if (!item) return reply(200, 'VK_NO_DIALOG');
+        const allowed = item.can_write?.allowed;
+        return reply(200, allowed === true || allowed === 1 ? 'VK_WRITE_ALLOWED' :
+            allowed === false || allowed === 0 ? 'VK_WRITE_DENIED' : 'VK_WRITE_UNKNOWN');
+    }
 
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(path));
     const randomId = (new DataView(hash).getUint32(0) & 0x7fffffff) || 1;
-    const res = await fetch('https://api.vk.com/method/messages.send', {
-        method: 'POST', redirect: 'error',
-        body: new URLSearchParams({
-            access_token: env.SPORTAPP_VK_TOKEN, peer_id: env.SPORTAPP_VK_PEER_ID,
-            v: '5.199', random_id: String(randomId),
-            message: support ? 'SportApp — новое обращение в поддержку.' : 'SportApp — новая заявка на Premium.'
-        })
+    const result = await vk('messages.send', {
+        peer_id: env.SPORTAPP_VK_PEER_ID, random_id: String(randomId),
+        message: support ? 'SportApp — новое обращение в поддержку.' : 'SportApp — новая заявка на Premium.'
     });
-    const data = res.ok && await res.json();
-    return reply(Number.isSafeInteger(data.response) && data.response > 0 ? 204 : 502);
+    return Number.isSafeInteger(result) && result > 0 ? reply(204) : reply(502, 'VK_RESPONSE');
 }
 
 export default {
     async fetch(req, env) {
         try { return await notify(req, env); }
-        catch { return reply(502); }
+        catch (e) { return e instanceof Response ? e : reply(502, 'WORKER_ERROR'); }
     }
 };
