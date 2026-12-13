@@ -7,7 +7,9 @@ const FirstRun = (() => {
     const stamp = () => firebase.firestore.FieldValue.serverTimestamp();
     const modal = document.getElementById('firstRun');
     const options = { none: 'Без инвентаря', dumbbells: 'Гантели', mat: 'Коврик', pullup: 'Турник' };
-    let session, route, busy = false;
+    let session,
+        route,
+        busy = false;
     const owns = (s) => s && s === session && s.uid === firebase.auth().currentUser?.uid;
     const element = (parent, tag, text, cls) => {
         const node = document.createElement(tag);
@@ -79,29 +81,26 @@ const FirstRun = (() => {
                 stage: profile.profileSetupPending === true ? 'welcome' : 'rules'
             };
             if (!privateDoc.exists) tx.set(ref(uid), state);
-            const name =
-                profile.displayName || state.signupName || user.displayName || user.email.split('@')[0];
-            const updates = { emailVerified: true, email: user.email, lastSeenAt: stamp() };
-            
-if (!publicDoc.exists)
-    Object.assign(updates, {
-        displayName: name,
-        email: user.email,
-        createdAt: user.metadata.creationTime,
-        avatar: 'bodybuilding',
-        level: 1,
-        totalXp: 0,
-        inventory: ['none'],
-        gender: 'male',
-        premium: false
-    });
+            const name = profile.displayName || state.signupName || user.displayName || 'Пользователь';
+            const updates = { emailVerified: true, lastSeenAt: stamp() };
+
+            if (!publicDoc.exists)
+                Object.assign(updates, {
+                    displayName: name,
+                    createdAt: user.metadata.creationTime,
+                    avatar: 'bodybuilding',
+                    level: 1,
+                    totalXp: 0,
+                    inventory: ['none'],
+                    gender: 'male',
+                    premium: false
+                });
             tx.set(profileRef(uid), updates, { merge: true });
             return { uid, profile: { ...profile, ...updates }, state, name, prior: profile.lastSeenAt, params: {} };
         });
         if (firebase.auth().currentUser?.uid !== uid) return;
         Cache.clearProfile(uid);
-        const returning =
-            data.state.stage === 'done' || (data.state.stage === 'rules' && !data.state.signupName);
+        const returning = data.state.stage === 'done' || (data.state.stage === 'rules' && !data.state.signupName);
         data.returnGreeting = fullLogin && returning;
         // The statistics view supplies measurements via refreshMeasurements on demand.
         data.params = {};
@@ -109,19 +108,19 @@ if (!publicDoc.exists)
             session = data;
             applyInventory(uid, data.profile.inventory);
             if (!Object.prototype.hasOwnProperty.call(data.profile, 'premium')) {
-    db.runTransaction(async (tx) => {
-        const ref = profileRef(uid);
-        const snapshot = await tx.get(ref);
+                db.runTransaction(async (tx) => {
+                    const ref = profileRef(uid);
+                    const snapshot = await tx.get(ref);
 
-        if (snapshot.exists && snapshot.data().premium === undefined) {
-            tx.update(ref, {
-                premium: false
-            });
-        }
-    }).catch(error => {
-        console.warn('Не удалось создать поле premium:', error);
-    });
-}
+                    if (snapshot.exists && snapshot.data().premium === undefined) {
+                        tx.update(ref, {
+                            premium: false
+                        });
+                    }
+                }).catch((error) => {
+                    console.warn('Не удалось создать поле premium:', error);
+                });
+            }
             Object.assign(data.params, savedDraft(uid).params);
             await flushDraft(data);
         }
@@ -171,23 +170,23 @@ if (!publicDoc.exists)
         return 'rules';
     }
     function animateFirstRunStep() {
-    modal.animate(
-        [
+        modal.animate(
+            [
+                {
+                    opacity: 0,
+                    transform: 'translateY(60px) scale(0.95)'
+                },
+                {
+                    opacity: 1,
+                    transform: 'translateY(0) scale(1)'
+                }
+            ],
             {
-                opacity: 0,
-                transform: 'translateY(60px) scale(0.95)'
-            },
-            {
-                opacity: 1,
-                transform: 'translateY(0) scale(1)'
+                duration: 600,
+                easing: 'cubic-bezier(0.4, 0, 0.2, 1)'
             }
-        ],
-        {
-            duration: 600,
-            easing: 'cubic-bezier(0.4, 0, 0.2, 1)'
-        }
-    );
-}
+        );
+    }
     function render() {
         if (!owns(session)) return;
         route = resolvedRoute();
@@ -200,11 +199,11 @@ if (!publicDoc.exists)
             return;
         }
         if (route === 'tutorial') {
-                if (previewMode) {
-        session.state.stage = 'rules';
-        render();
-        return;
-    }
+            if (previewMode) {
+                session.state.stage = 'rules';
+                render();
+                return;
+            }
             if (modal.open) modal.close();
             if (!tutorialActive) {
                 // Step one can display while the feed and its images are loading.
@@ -238,15 +237,15 @@ if (!publicDoc.exists)
             b.onclick = () => operate(fn);
             return b;
         }
-if (route === 'welcome') {
-    title.className = 'modal-title';
-    title.textContent = 'Добро пожаловать, ' + session.name + '!';
+        if (route === 'welcome') {
+            title.className = 'modal-title';
+            title.textContent = 'Добро пожаловать, ' + session.name + '!';
 
-    desc.className = 'modal-text';
-    title.style.textAlign = 'center';
-    desc.innerHTML = 'Ваш путь к лучшей версии себя начинается здесь.<br>Настройте SportApp под себя.';
+            desc.className = 'modal-text';
+            title.style.textAlign = 'center';
+            desc.innerHTML = 'Ваш путь к лучшей версии себя начинается здесь.<br>Настройте SportApp под себя.';
 
-body.innerHTML = `
+            body.innerHTML = `
     <div class="welcome-features">
         <div class="welcome-feature">
             <i class="fa-solid fa-chart-bar"></i>
@@ -263,17 +262,17 @@ body.innerHTML = `
     </div>
 `;
 
-    action('Начнём', () => move('offer'));
-} else if (route === 'offer') {
-    title.className = 'modal-title';
-    title.style.textAlign = 'center';
-    title.textContent = 'Настроим Ваш профиль?';
+            action('Начнём', () => move('offer'));
+        } else if (route === 'offer') {
+            title.className = 'modal-title';
+            title.style.textAlign = 'center';
+            title.textContent = 'Настроим Ваш профиль?';
 
-    desc.className = 'modal-text';
-    desc.textContent =
-        'Расскажите немного о себе, чтобы приложение могло лучше подбирать тренировки и отслеживать Ваш прогресс.';
+            desc.className = 'modal-text';
+            desc.textContent =
+                'Расскажите немного о себе, чтобы приложение могло лучше подбирать тренировки и отслеживать Ваш прогресс.';
 
-    body.innerHTML = `
+            body.innerHTML = `
         <div class="welcome-features" style="grid-template-columns: repeat(2, 1fr);">
             <div class="welcome-feature">
                 <i class="fa-solid fa-venus-mars"></i>
@@ -286,128 +285,129 @@ body.innerHTML = `
         </div>
     `;
 
-    action('Настроить профиль', () => move('gender'));
+            action('Настроить профиль', () => move('gender'));
 
-    const skip = () => move('body', { skippedProfile: true });
-    action('Не сейчас', skip, true);
-} else if (step) {
-    const values = {};
+            const skip = () => move('body', { skippedProfile: true });
+            action('Не сейчас', skip, true);
+        } else if (step) {
+            const values = {};
 
-    if (route === 'gender') {
-        values.gender = normalizeGender(session.profile.gender);
+            if (route === 'gender') {
+                values.gender = normalizeGender(session.profile.gender);
 
-        title.className = 'modal-title';
-        title.style.textAlign = 'center';
-        title.textContent = 'Укажите свой пол';
+                title.className = 'modal-title';
+                title.style.textAlign = 'center';
+                title.textContent = 'Укажите свой пол';
 
-desc.className = 'modal-text';
-desc.textContent = 'Укажите Ваш пол, чтобы SportApp мог точнее подбирать тренировки и учитывать Ваши индивидуальные особенности при составлении рекомендаций.';
+                desc.className = 'modal-text';
+                desc.textContent =
+                    'Укажите Ваш пол, чтобы SportApp мог точнее подбирать тренировки и учитывать Ваши индивидуальные особенности при составлении рекомендаций.';
 
-        const grid = element(body, 'div', '', 'gender-choices');
+                const grid = element(body, 'div', '', 'gender-choices');
 
-        for (const [value, name, img] of [
-            ['male', 'Мужской', 'avatar-men'],
-            ['female', 'Женский', 'avatar-woman']
-        ]) {
-            const b = element(grid, 'button', '', 'gender-choice');
-            b.type = 'button';
+                for (const [value, name, img] of [
+                    ['male', 'Мужской', 'avatar-men'],
+                    ['female', 'Женский', 'avatar-woman']
+                ]) {
+                    const b = element(grid, 'button', '', 'gender-choice');
+                    b.type = 'button';
 
-            const image = element(b, 'img');
-            image.src = 'images/' + img + '.png';
-            image.alt = '';
+                    const image = element(b, 'img');
+                    image.src = 'images/' + img + '.png';
+                    image.alt = '';
 
-            element(b, 'span', name);
+                    element(b, 'span', name);
 
-            const check = element(b, 'i');
-            check.className = 'fa-solid fa-circle-check gender-check';
+                    const check = element(b, 'i');
+                    check.className = 'fa-solid fa-circle-check gender-check';
 
-            b.setAttribute('aria-pressed', String(values.gender === value));
+                    b.setAttribute('aria-pressed', String(values.gender === value));
 
-            b.onclick = () => {
-                values.gender = value;
+                    b.onclick = () => {
+                        values.gender = value;
 
-                grid.querySelectorAll('button').forEach(item => {
-                    item.setAttribute('aria-pressed', String(item === b));
-                });
-            };
-        }
-} else if (route === 'inventory') {
-    title.className = 'modal-title';
-    title.style.textAlign = 'center';
-    title.textContent = 'Какой инвентарь у Вас есть?';
+                        grid.querySelectorAll('button').forEach((item) => {
+                            item.setAttribute('aria-pressed', String(item === b));
+                        });
+                    };
+                }
+            } else if (route === 'inventory') {
+                title.className = 'modal-title';
+                title.style.textAlign = 'center';
+                title.textContent = 'Какой инвентарь у Вас есть?';
 
-    desc.className = 'modal-text';
-    desc.textContent =
-        'Выберите инвентарь, который Вы можете использовать во время тренировок, чтобы SportApp мог подбирать подходящие для Вас упражнения.';
+                desc.className = 'modal-text';
+                desc.textContent =
+                    'Выберите инвентарь, который Вы можете использовать во время тренировок, чтобы SportApp мог подбирать подходящие для Вас упражнения.';
 
-    const selected = new Set(normalizeInventory(session.profile.inventory));
-    values.inventory = [...selected];
-    const grid = element(body, 'div', '', 'inventory-choices');
+                const selected = new Set(normalizeInventory(session.profile.inventory));
+                values.inventory = [...selected];
+                const grid = element(body, 'div', '', 'inventory-choices');
 
-    const icons = {
-        none: 'fa-solid fa-person',
-        dumbbells: 'fa-solid fa-dumbbell',
-        mat: 'fa-solid fa-rug',
-        pullup: 'pullup-icon'
-    };
+                const icons = {
+                    none: 'fa-solid fa-person',
+                    dumbbells: 'fa-solid fa-dumbbell',
+                    mat: 'fa-solid fa-rug',
+                    pullup: 'pullup-icon'
+                };
 
-    function refresh() {
-        for (const b of grid.children) {
-            b.setAttribute('aria-pressed', String(selected.has(b.value)));
-        }
-    }
-
-    for (const [key, label] of Object.entries(options)) {
-        const b = element(grid, 'button', '', 'inventory-choice');
-        b.type = 'button';
-        b.value = key;
-
-        const icon = element(b, 'i');
-        icon.className = icons[key] + ' inventory-icon';
-
-        element(b, 'span', label);
-
-        const check = element(b, 'i');
-        check.className = 'fa-solid fa-circle-check inventory-check';
-
-        b.onclick = () => {
-            if (selected.has(key)) {
-                selected.delete(key);
-            } else {
-                if (key === 'none') {
-                    selected.clear();
-                } else {
-                    selected.delete('none');
+                function refresh() {
+                    for (const b of grid.children) {
+                        b.setAttribute('aria-pressed', String(selected.has(b.value)));
+                    }
                 }
 
-                selected.add(key);
+                for (const [key, label] of Object.entries(options)) {
+                    const b = element(grid, 'button', '', 'inventory-choice');
+                    b.type = 'button';
+                    b.value = key;
+
+                    const icon = element(b, 'i');
+                    icon.className = icons[key] + ' inventory-icon';
+
+                    element(b, 'span', label);
+
+                    const check = element(b, 'i');
+                    check.className = 'fa-solid fa-circle-check inventory-check';
+
+                    b.onclick = () => {
+                        if (selected.has(key)) {
+                            selected.delete(key);
+                        } else {
+                            if (key === 'none') {
+                                selected.clear();
+                            } else {
+                                selected.delete('none');
+                            }
+
+                            selected.add(key);
+                        }
+
+                        if (!selected.size) selected.add('none');
+                        values.inventory = [...selected];
+                        refresh();
+                    };
+                }
+
+                refresh();
             }
 
-            if (!selected.size) selected.add('none');
-            values.inventory = [...selected];
-            refresh();
-        };
-    }
+            const next = step === 1 ? 'inventory' : 'body';
 
-    refresh();
-}
+            action('Пропустить', () => move(next), true);
 
-const next = step === 1 ? 'inventory' : 'body';
+            const proceed = action('Продолжить', () => move(next, {}, values));
+            proceed.disabled = step === 1 && !values.gender;
+        } else if (route === 'body') {
+            title.className = 'modal-title';
+            title.style.textAlign = 'center';
+            title.textContent = 'Заполните параметры тела';
 
-action('Пропустить', () => move(next), true);
+            desc.className = 'modal-text';
+            desc.textContent =
+                'Добавьте свои текущие параметры, чтобы отслеживать изменения тела, сравнивать результаты и наблюдать за своим прогрессом.';
 
-const proceed = action('Продолжить', () => move(next, {}, values));
-proceed.disabled = step === 1 && !values.gender;
-} else if (route === 'body') {
-    title.className = 'modal-title';
-    title.style.textAlign = 'center';
-    title.textContent = 'Заполните параметры тела';
-
-    desc.className = 'modal-text';
-    desc.textContent =
-        'Добавьте свои текущие параметры, чтобы отслеживать изменения тела, сравнивать результаты и наблюдать за своим прогрессом.';
-
-    body.innerHTML = `
+            body.innerHTML = `
         <div class="welcome-features">
             <div class="welcome-feature">
                 <i class="fa-solid fa-ruler-vertical"></i>
@@ -424,69 +424,68 @@ proceed.disabled = step === 1 && !values.gender;
         </div>
     `;
 
-    action('Заполнить параметры', () => {
-        const original = document.querySelector(
-            '#addMeasurementModal .modal-content'
-        );
+            action('Заполнить параметры', () => {
+                const original = document.querySelector('#addMeasurementModal .modal-content');
 
-        const form = original.cloneNode(true);
+                const form = original.cloneNode(true);
 
-        const formTitle = form.querySelector('.modal-title');
-        formTitle.id = 'firstTitle';
-        formTitle.style.textAlign = 'center';
-        formTitle.textContent = 'Ваши параметры';
+                const formTitle = form.querySelector('.modal-title');
+                formTitle.id = 'firstTitle';
+                formTitle.style.textAlign = 'center';
+                formTitle.textContent = 'Ваши параметры';
 
-        form.querySelector('.modal-text').textContent =
-            'Укажите известные Вам параметры. Остальные Вы сможете заполнить позднее в разделе «Статистика».';
+                form.querySelector('.modal-text').textContent =
+                    'Укажите известные Вам параметры. Остальные Вы сможете заполнить позднее в разделе «Статистика».';
 
-        const inputs = [...form.querySelectorAll('input')];
+                const inputs = [...form.querySelectorAll('input')];
 
-        for (const input of inputs) {
-            input.name = input.id.slice('measure'.length).toLowerCase();
-            input.removeAttribute('id');
-            input.value = '';
-        }
-
-        const [skip, save] = form.querySelectorAll('button');
-
-        skip.removeAttribute('onclick');
-        save.removeAttribute('onclick');
-
-        skip.textContent = 'Пропустить';
-        save.textContent = 'Сохранить';
-
-        skip.onclick = () => operate(() => move('learn'));
-
-        save.onclick = () => operate(() => {
-            const params = {};
-
-            for (const input of inputs) {
-                if (!input.reportValidity()) return;
-
-                if (input.value !== '') {
-                    params[input.name] = input.valueAsNumber;
+                for (const input of inputs) {
+                    input.name = input.id.slice('measure'.length).toLowerCase();
+                    input.removeAttribute('id');
+                    input.value = '';
                 }
-            }
 
-            return move('learn', {}, {}, params);
-        });
+                const [skip, save] = form.querySelectorAll('button');
 
-        modal.replaceChildren(...form.childNodes, status);
-        animateFirstRunStep();
-        modal.scrollTop = 0;
-    });
+                skip.removeAttribute('onclick');
+                save.removeAttribute('onclick');
 
-    action('Пропустить', () => move('learn'), true);
-} else if (route === 'learn') {
-    title.className = 'modal-title';
-    title.style.textAlign = 'center';
-    title.textContent = 'Познакомимся со SportApp?';
+                skip.textContent = 'Пропустить';
+                save.textContent = 'Сохранить';
 
-    desc.className = 'modal-text';
-    desc.textContent =
-        'Пройдите небольшое обучение, чтобы узнать, как создавать тренировки, зарабатывать опыт и отслеживать свои результаты.';
+                skip.onclick = () => operate(() => move('learn'));
 
-    body.innerHTML = `
+                save.onclick = () =>
+                    operate(() => {
+                        const params = {};
+
+                        for (const input of inputs) {
+                            if (!input.reportValidity()) return;
+
+                            if (input.value !== '') {
+                                params[input.name] = input.valueAsNumber;
+                            }
+                        }
+
+                        return move('learn', {}, {}, params);
+                    });
+
+                modal.replaceChildren(...form.childNodes, status);
+                animateFirstRunStep();
+                modal.scrollTop = 0;
+            });
+
+            action('Пропустить', () => move('learn'), true);
+        } else if (route === 'learn') {
+            title.className = 'modal-title';
+            title.style.textAlign = 'center';
+            title.textContent = 'Познакомимся со SportApp?';
+
+            desc.className = 'modal-text';
+            desc.textContent =
+                'Пройдите небольшое обучение, чтобы узнать, как создавать тренировки, зарабатывать опыт и отслеживать свои результаты.';
+
+            body.innerHTML = `
         <div class="welcome-features">
             <div class="welcome-feature">
                 <i class="fa-solid fa-dumbbell"></i>
@@ -503,61 +502,51 @@ proceed.disabled = step === 1 && !values.gender;
         </div>
     `;
 
-    action('Пройти обучение', () => move('tutorial'));
+            action('Пройти обучение', () => move('tutorial'));
 
-    action('Начать самостоятельно', () =>
-        move('rules', { skippedTutorial: true }), true
-    );
+            action('Начать самостоятельно', () => move('rules', { skippedTutorial: true }), true);
+        } else if (route === 'returning') {
+            const name = session.name;
+            const user = firebase.auth().currentUser;
 
-} else if (route === 'returning') {
-    const name = session.name;
-    const user = firebase.auth().currentUser;
+            const lastVisit = session.prior?.toMillis?.() ?? Date.parse(session.prior);
 
-    const lastVisit = session.prior?.toMillis?.()
-        ?? Date.parse(session.prior);
+            const days = Number.isFinite(lastVisit)
+                ? Math.max(0, Math.floor((Date.now() - lastVisit) / 86400000))
+                : 0;
 
-    const days = Number.isFinite(lastVisit)
-        ? Math.max(0, Math.floor(
-            (Date.now() - lastVisit) / 86400000
-        ))
-        : 0;
+            title.className = 'modal-title';
+            title.style.textAlign = 'center';
+            desc.className = 'modal-text';
 
-    title.className = 'modal-title';
-    title.style.textAlign = 'center';
-    desc.className = 'modal-text';
+            if (days < 1) {
+                title.textContent = `С возвращением, ${name}!`;
 
-    if (days < 1) {
-        title.textContent = `С возвращением, ${name}!`;
+                desc.textContent =
+                    'Рады снова видеть Вас в SportApp! Продолжайте тренироваться и достигать новых результатов.';
+            } else if (days < 4) {
+                title.textContent = 'Рады снова видеть Вас!';
 
-        desc.textContent =
-            'Рады снова видеть Вас в SportApp! Продолжайте тренироваться и достигать новых результатов.';
+                desc.textContent =
+                    'Продолжайте двигаться к своим целям. Каждая тренировка приближает Вас к желаемому результату.';
+            } else if (days < 8) {
+                title.textContent = 'Давно не виделись!';
 
-    } else if (days < 4) {
-        title.textContent = 'Рады снова видеть Вас!';
+                desc.textContent =
+                    'Сегодня отличный день, чтобы вернуться к тренировкам и продолжить работу над собой.';
+            } else if (days <= 30) {
+                title.textContent = `${name}, мы скучали!`;
 
-        desc.textContent =
-            'Продолжайте двигаться к своим целям. Каждая тренировка приближает Вас к желаемому результату.';
+                desc.textContent =
+                    'Ваш прогресс сохранён. Продолжайте с того места, где остановились, и ставьте новые цели.';
+            } else {
+                title.textContent = 'Время вернуться в форму!';
 
-    } else if (days < 8) {
-        title.textContent = 'Давно не виделись!';
+                desc.textContent =
+                    'Рады Вашему возвращению в SportApp! Начните в комфортном темпе и постепенно возвращайтесь к тренировкам.';
+            }
 
-        desc.textContent =
-            'Сегодня отличный день, чтобы вернуться к тренировкам и продолжить работу над собой.';
-
-    } else if (days <= 30) {
-        title.textContent = `${name}, мы скучали!`;
-
-        desc.textContent =
-            'Ваш прогресс сохранён. Продолжайте с того места, где остановились, и ставьте новые цели.';
-
-    } else {
-        title.textContent = 'Время вернуться в форму!';
-
-        desc.textContent =
-            'Рады Вашему возвращению в SportApp! Начните в комфортном темпе и постепенно возвращайтесь к тренировкам.';
-    }
-
-    body.innerHTML = `
+            body.innerHTML = `
         <div class="welcome-features">
 
             <div class="welcome-feature">
@@ -587,122 +576,104 @@ proceed.disabled = step === 1 && !values.gender;
         </div>
     `;
 
-    const workoutsEl = body.querySelector('#welcomeWorkouts');
-    const xpEl = body.querySelector('#welcomeXP');
-    const achievementsEl = body.querySelector('#welcomeAchievements');
+            const workoutsEl = body.querySelector('#welcomeWorkouts');
+            const xpEl = body.querySelector('#welcomeXP');
+            const achievementsEl = body.querySelector('#welcomeAchievements');
 
-    async function loadWelcomeStats() {
-        if (!user) {
-            workoutsEl.textContent = '—';
-            xpEl.textContent = '—';
-            achievementsEl.textContent = '—';
-            return;
-        }
+            async function loadWelcomeStats() {
+                if (!user) {
+                    workoutsEl.textContent = '—';
+                    xpEl.textContent = '—';
+                    achievementsEl.textContent = '—';
+                    return;
+                }
 
-        const [profileResult, workoutsResult] =
-            await Promise.allSettled([
-                getUserProfile(user.uid, { force: true }),
-                getUserWorkoutsFromFirestore(user.uid, {
-                    force: true
-                })
-            ]);
+                const [profileResult, workoutsResult] = await Promise.allSettled([
+                    getUserProfile(user.uid, { force: true }),
+                    getUserWorkoutsFromFirestore(user.uid, {
+                        force: true
+                    })
+                ]);
 
-        if (!body.isConnected) return;
+                if (!body.isConnected) return;
 
-        // Тренировки
-        if (
-            workoutsResult.status === 'fulfilled' &&
-            workoutsResult.value.success
-        ) {
-            const workouts = workoutsResult.value.data;
+                // Тренировки
+                if (workoutsResult.status === 'fulfilled' && workoutsResult.value.success) {
+                    const workouts = workoutsResult.value.data;
 
-            workoutsEl.textContent = workouts
-                .filter(countsAsWorkout)
-                .length
-                .toLocaleString('ru-RU');
+                    workoutsEl.textContent = workouts.filter(countsAsWorkout).length.toLocaleString('ru-RU');
+                } else {
+                    workoutsEl.textContent = '—';
+                    console.error('Ошибка загрузки тренировок', workoutsResult);
+                }
+
+                // Опыт и достижения
+                if (profileResult.status === 'fulfilled' && profileResult.value.success) {
+                    const profile = profileResult.value.data;
+
+                    const xp = Number(profile.totalXp ?? 0);
+
+                    xpEl.textContent = xp.toLocaleString('ru-RU');
+
+                    const achievements = profile.achievements || {};
+
+                    const unlocked = ACHIEVEMENTS_CONFIG.filter((item) => achievements[item.id] === true).length;
+
+                    achievementsEl.textContent = `${unlocked}/${ACHIEVEMENTS_CONFIG.length}`;
+                } else {
+                    xpEl.textContent = '—';
+                    achievementsEl.textContent = '—';
+
+                    console.error('Ошибка загрузки профиля', profileResult);
+                }
+            }
+
+            loadWelcomeStats();
+
+            action('Продолжить', () => {
+                if (typeof previewMode !== 'undefined' && previewMode) {
+                    window.sportAppPreview.close();
+                    return;
+                }
+
+                session.returnGreeting = false;
+                session.returningFinished = true;
+
+                render();
+            });
         } else {
-            workoutsEl.textContent = '—';
-            console.error('Ошибка загрузки тренировок', workoutsResult);
+            const template = document.getElementById('originalRules');
+
+            modal.replaceChildren(template.content.cloneNode(true), status);
+
+            const accept = modal.querySelector('#rulesAcceptBtn');
+
+            accept.onclick = () =>
+                operate(async () => {
+                    if (modal.querySelector('.rule-checkbox:not(:checked)')) {
+                        showToast('⚠️ Примите все правила, чтобы продолжить');
+                        return;
+                    }
+
+                    await move('done', {
+                        rulesVersion: VERSION,
+                        acceptedAt: stamp()
+                    });
+
+                    showToast('✅ Спасибо за честность! Приятных тренировок!');
+                });
         }
 
-        // Опыт и достижения
-        if (
-            profileResult.status === 'fulfilled' &&
-            profileResult.value.success
-        ) {
-            const profile = profileResult.value.data;
-
-            const xp = Number(profile.totalXp ?? 0);
-
-            xpEl.textContent = xp.toLocaleString('ru-RU');
-
-            const achievements = profile.achievements || {};
-
-            const unlocked = ACHIEVEMENTS_CONFIG.filter(
-                item => achievements[item.id] === true
-            ).length;
-
-            achievementsEl.textContent =
-                `${unlocked}/${ACHIEVEMENTS_CONFIG.length}`;
-
+        if (!modal.open) {
+            modal.showModal();
         } else {
-            xpEl.textContent = '—';
-            achievementsEl.textContent = '—';
-
-            console.error('Ошибка загрузки профиля', profileResult);
+            animateFirstRunStep();
         }
+
+        modal.scrollTop = 0;
+
+        (modal.querySelector('.modal-title') || title).focus({ preventScroll: true });
     }
-
-    loadWelcomeStats();
-
-    action('Продолжить', () => {
-        if (typeof previewMode !== 'undefined' && previewMode) {
-            window.sportAppPreview.close();
-            return;
-        }
-
-        session.returnGreeting = false;
-        session.returningFinished = true;
-
-        render();
-    });
-
-} else {
-    const template = document.getElementById('originalRules');
-
-    modal.replaceChildren(
-        template.content.cloneNode(true),
-        status
-    );
-
-    const accept = modal.querySelector('#rulesAcceptBtn');
-
-    accept.onclick = () => operate(async () => {
-        if (modal.querySelector('.rule-checkbox:not(:checked)')) {
-            showToast('⚠️ Примите все правила, чтобы продолжить');
-            return;
-        }
-
-        await move('done', {
-            rulesVersion: VERSION,
-            acceptedAt: stamp()
-        });
-
-        showToast('✅ Спасибо за честность! Приятных тренировок!');
-    });
-}
-
-if (!modal.open) {
-    modal.showModal();
-} else {
-    animateFirstRunStep();
-}
-
-modal.scrollTop = 0;
-
-(modal.querySelector('.modal-title') || title)
-    .focus({ preventScroll: true });
-}
     async function operate(fn) {
         if (busy) return;
         busy = true;
@@ -725,22 +696,22 @@ modal.scrollTop = 0;
         }
     }
     async function move(next, patch = {}, profile = {}, params = {}) {
-            if (previewMode) {
-        Object.assign(session.profile, profile);
-        Object.assign(session.params, params);
-        Object.assign(session.state, patch);
+        if (previewMode) {
+            Object.assign(session.profile, profile);
+            Object.assign(session.params, params);
+            Object.assign(session.state, patch);
 
-        session.returnGreeting = false;
+            session.returnGreeting = false;
 
-        if (next === 'done') {
-            window.sportAppPreview.close();
+            if (next === 'done') {
+                window.sportAppPreview.close();
+                return;
+            }
+
+            session.state.stage = next;
+            render();
             return;
         }
-
-        session.state.stage = next;
-        render();
-        return;
-    }
         const active = session;
         if (!owns(active)) return;
         const uid = active.uid,
@@ -795,50 +766,50 @@ modal.scrollTop = 0;
         await operate(() => move('rules', { skippedTutorial: early }));
     }
     let previewMode = false;
-let originalSession = null;
+    let originalSession = null;
 
-window.sportAppPreview = {
-    newUser() {
-        this.show('welcome');
-    },
+    window.sportAppPreview = {
+        newUser() {
+            this.show('welcome');
+        },
 
-    returningUser() {
-        this.show('returning');
-    },
+        returningUser() {
+            this.show('returning');
+        },
 
-    show(stage) {
-        if (!owns(session) || busy || tutorialActive) return;
+        show(stage) {
+            if (!owns(session) || busy || tutorialActive) return;
 
-        if (!previewMode) {
-            originalSession = session;
+            if (!previewMode) {
+                originalSession = session;
 
-            session = {
-                ...session,
-                state: { ...session.state },
-                profile: { ...session.profile },
-                params: { ...session.params }
-            };
+                session = {
+                    ...session,
+                    state: { ...session.state },
+                    profile: { ...session.profile },
+                    params: { ...session.params }
+                };
 
-            previewMode = true;
+                previewMode = true;
+            }
+
+            session.returningFinished = false;
+            session.returnGreeting = stage === 'returning';
+            session.state.stage = stage;
+            render();
+        },
+
+        close() {
+            if (!previewMode) return;
+
+            session = originalSession;
+            originalSession = null;
+            previewMode = false;
+
+            if (modal.open) modal.close();
+            if (owns(session)) render();
         }
-
-        session.returningFinished = false;
-        session.returnGreeting = stage === 'returning';
-        session.state.stage = stage;
-        render();
-    },
-
-    close() {
-        if (!previewMode) return;
-
-        session = originalSession;
-        originalSession = null;
-        previewMode = false;
-
-        if (modal.open) modal.close();
-        if (owns(session)) render();
-    }
-};
+    };
     return {
         register,
         prepare,

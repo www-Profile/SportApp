@@ -1,15 +1,8 @@
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js');
 
-// Вставь свой firebaseConfig из firebase-config.js
-firebase.initializeApp({
-  apiKey: "AIzaSyD6uUMfXa3MA6wa3RoatzYFex4M6QAo4Iw",
-  authDomain: "sportapp-f3e54.firebaseapp.com",
-  projectId: "sportapp-f3e54",
-  storageBucket: "sportapp-f3e54.firebasestorage.app",
-  messagingSenderId: "745194278905",
-  appId: "1:745194278905:web:bce2b1780b25d6c2613728"
-});
+importScripts('./firebase-settings.js');
+firebase.initializeApp(self.SPORTAPP_FIREBASE_CONFIG);
 
 const messaging = firebase.messaging();
 

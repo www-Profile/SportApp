@@ -2,6 +2,8 @@
 <html lang="ru"> 
 <head> 
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' https://www.gstatic.com/firebasejs/10.7.1/ https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com data:; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' https://sportapp-f3e54.firebaseapp.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://sportapp-f3e54.firebaseapp.com data: blob:">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -28,11 +30,11 @@
     <meta name="twitter:image" content="https://www-profile.github.io/SportApp/images/preview.png">
 
     <!-- ★ Внешние CDN — БЕЗ ?v= (они сами управляют кэшем) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" integrity="sha384-/o6I2CkkWC//PSjvWC/eYN7l3xM3tJm8ZzVkCOfp//W05QcE3mlGskpoHB6XqI+B" crossorigin="anonymous">
 
     <!-- ★ Локальные стили — С ?v= для сброса кэша -->
     <link rel="stylesheet" href="style.css?v=auth-flow-1">
-    <link rel="stylesheet" href="inbox.css?v=4">
+    <link rel="stylesheet" href="inbox.css">
     <link rel="stylesheet" href="devices.css">
 </head>
 <body class="theme-red">
@@ -395,7 +397,6 @@
             <div class="session-bg">
                 <div id="taskExerciseGallery" class="session-exercise-gallery"><span class="session-bg-text">Фото будет добавлено позже</span></div>
 
-                
                 <!-- ★★★ ТАЙМЕР УПРАЖНЕНИЯ ★★★ -->
                 <div id="taskExerciseTimerWrapper" style="position: absolute; bottom: 0rem; right: 0.5rem; display: flex; align-items: center; z-index: 2; background: none; text-align: center;">
                     <div id="taskExerciseTimer" style="font-size: 3rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: 0.05em;">
@@ -499,7 +500,6 @@
             </div>
         </div>
     </div>
-
 
     <!-- ===== МОДАЛКА: ВОССТАНОВЛЕНИЕ ЛИЧНОЙ ТРЕНИРОВКИ ===== -->
     <div id="personalExitChoiceModal" class="modal-overlay" style="display:none;">
@@ -678,7 +678,6 @@
     </div>
 </div>
 
-
 <!-- ===== МОДАЛКА: СОЗДАНИЕ ЛИЧНОЙ ПРОГРАММЫ ===== -->
 <div id="createProgramModal" class="modal-overlay" style="display:none;">
     <div class="modal-content program-create-modal">
@@ -831,7 +830,6 @@
 
     </div>
 </div>
-
 
 <!-- ===== СТРАНИЦА: РЕДАКТИРОВАНИЕ ТРЕНИРОВКИ ===== -->
 <div id="page-workout-edit" class="page">
@@ -1167,8 +1165,6 @@
     </div>
 </div>
 
- 
-
                     <div class="section-block" data-block-id="world-leaderboard">
                         <div class="section-header">
                             <h2 class="section-title">Рейтинг пользователей</h2>
@@ -1215,7 +1211,6 @@
         </div>
     </div>
 </div>
-
 
                 <div id="statsBlocksContainer">
                     <div class="section-block" data-block-id="muscles">
@@ -1504,7 +1499,7 @@
 
                     <div class="profile-info">
                         <i class="fa-regular fa-envelope"></i>
-                        <span>Почта: <strong id="profileEmailDisplay">email@mail.ru</strong></span>
+                        <span>Почта: <strong id="profileEmailDisplay"></strong></span>
                         <button class="profile-edit-btn" onclick="editEmail()" style="margin-left: auto; background: none; border: none; color: var(--slate); cursor: pointer; padding: 0 0.3rem;">
                             <i class="fa-regular fa-pen-to-square"></i>
                         </button>
@@ -1530,7 +1525,6 @@
                 </div>
             </div>
             </div>
-            
 
            <!-- ===== ЗАДАНИЯ ===== -->
 <div class="section-block" id="tasks-block">
@@ -1718,7 +1712,6 @@
                 <span class="settings-action"><i class="fa-solid fa-chevron-right"></i></span>
             </button>
 
-
             <div class="settings-item" onclick="toggleAchievementsVisibility()">
                 <div class="settings-icon" id="achievementsIcon">
                     <i class="fa-solid fa-award"></i>
@@ -1808,7 +1801,6 @@
             </div>
 
             <button type="button" class="profile-app-version" id="profileAppVersion" onclick="openVersionChangelog()" aria-label="Открыть историю обновлений">
-                1.5.0
             </button>
         </div>
 
@@ -1854,7 +1846,6 @@
     </div>
 </div>
 
-
 <!-- ★ БЛОК ВЫЗОВОВ ★ -->
 <div class="section-block" data-block-id="challenges">
     <div class="section-header">
@@ -1884,7 +1875,6 @@
 </div>
     </div>
 </div>
-
 
 <!-- Блок 4: История друзей (обновленный с ID) -->
 <div class="section-block" id="friends-history-block" data-block-id="friends-history">
@@ -2225,7 +2215,6 @@
     </div>
 </div>
 
-
 <!-- ===== МОДАЛКА: ИСТОРИЯ ВЫЗОВОВ ===== -->
 <div id="challengeHistoryModal" class="modal-overlay" style="display:none;">
     <div class="modal-content" style="max-width:440px; width:95%; max-height:88vh; display:flex; flex-direction:column;">
@@ -2249,7 +2238,6 @@
 
     </div>
 </div>
-
 
 <!-- ===== МОДАЛКА: ФУНКЦИЯ НЕ ДОСТУПНА ===== -->
 <div id="notAvailableModal" class="modal-overlay" style="display:none;">
@@ -2338,7 +2326,6 @@
 </div>
 <input type="file" id="postPhotoInput" accept="image/*"
        style="display:none;" onchange="handlePostPhotoSelect(event)">
-
 
 <!-- Выбор типа и элемента для прикрепления к посту -->
 <div style="text-align:left;margin-bottom:0.5rem;margin-top:0.5rem;">
@@ -3563,63 +3550,6 @@
 </div>
 
     <!-- Firebase SDK -->
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js"></script>
-
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-    <script src="firebase-config.js"></script>
-    <script src="exercises-catalog.js"></script>
-    <script src="programs-data.js"></script>
-    <script src="exercise-preload.js"></script>
-    <script src="first-run.js"></script>
-    <script src="auth-flow.js"></script>
-    <script src="app.js"></script>
-    <script>
-    // История обновлений SportApp
-    (() => {
-        const releases = [{
-            version: '1.5.0',
-            date: '13 декабря 2026',
-            title: 'Обновление уведомлений и управления аккаунтом',
-            changes: [
-                '🔔 <strong>Центр уведомлений</strong> - теперь все важные события собраны в одном месте. Добавлена история уведомлений за последние 30 дней с возможностью просмотра, удаления и отметки о прочтении. Отвечайте на заявки в друзья, приглашения на совместные тренировки и вызовы прямо из центра уведомлений.',
-                '📱 <strong>Управление устройствами</strong> - добавлена возможность просматривать активные сеансы аккаунта, информацию об устройствах и времени последней активности. Теперь Вы можете завершить сеанс на выбранном устройстве или выйти со всех остальных устройств одновременно.',
-                '🛠️ <strong>Исправления и улучшения</strong> - исправлены повторные приглашения и подсчёт результатов вызовов. Улучшены поиск пользователей, история друзей, оформление интерфейса и расположение настроек.'
-            ]
-        }, {
-            version: '1.4.0',
-            date: '12 декабря 2026',
-            title: 'Фотографии для всех упражнений',
-            changes: [
-                '🎉 <strong>Мы это сделали!</strong> Примерно 2-3 месяца мы готовили фотографии для SportApp. И вот наконец можно открыть любое упражнение и увидеть, как его выполнять!',
-                '📸 <strong>877 фотографий для 413 упражнений и их вариантов</strong> - у каждого есть минимум 2 кадра. Посмотрите, с какого положения начать и как двигаться дальше. Цветом выделены мышцы, которые работают во время упражнения.',
-                '🏆 <strong>3 823 карточки проверены</strong> - от утренней зарядки и ежедневных заданий до всех 10 ступеней ГТО для мужчин и женщин.'
-            ]
-        }, {
-            version: '1.3.0',
-            date: '12 декабря 2026',
-            title: 'Обновление тренировок и авторизации',
-            changes: [
-                '🔐 <strong>Регистрация и вход</strong> - обновлены дизайн и логика авторизации, подтверждения почты и восстановления пароля. Добавлены пошаговая настройка профиля, обучение и персональное приветствие со статистикой.',
-                '💪 <strong>Информация об упражнениях</strong> - полностью переработано окно информации об упражнениях. Проработано более 400 вариантов упражнений. Теперь доступны уровень сложности, задействованные группы мышц, необходимый инвентарь, пошаговая техника выполнения, правильное дыхание, частые ошибки и рекомендации по усложнению упражнений.',
-                '⏱️ <strong>Умный таймер</strong> - улучшена демонстрация упражнений до начала и во время выполнения. Добавлена автоматическая смена сторон между подходами и предварительная демонстрация следующего подхода.',
-                '🔊 <strong>Звуковое сопровождение</strong> - улучшена синхронизация звуков во время тренировок. Добавлена настройка общей громкости и отдельных звуков в профиле, а также быстрая регулировка громкости рядом с таймером.',
-                '📱 <strong>Активный экран</strong> - теперь на поддерживаемых устройствах экран автоматически остаётся включённым во время тренировок и отдыха между упражнениями.'
-            ]
-        }];
-        const log = window.CHANGELOG;
-        if (!log) return;
-        for (const release of releases) if (!log.VERSIONS.some(v => v.version === release.version)) {
-            const index = log.VERSIONS.findIndex(v => v.version.localeCompare(release.version, 'en', {numeric:true}) < 0);
-            log.VERSIONS.splice(index < 0 ? log.VERSIONS.length : index, 0, release);
-        }
-        log.CURRENT_VERSION = log.VERSIONS[0].version;
-        document.getElementById('profileAppVersion').textContent = log.CURRENT_VERSION;
-    })();
-    </script>
-    <script src="personal-workout-exit.js"></script>
 
     <div class="modal-overlay" id="soundPanel" style="display:none" role="dialog" aria-modal="true" aria-labelledby="soundTitle">
         <div class="modal-content">
@@ -3630,9 +3560,7 @@
             <button type="button" id="soundDone" class="btn btn-primary">Готово</button>
         </div>
     </div>
-    <script src="workout-audio.js?v=volume1"></script>
-    <script src="exercise-info.js"></script>
-    <script src="push-notifications.js?v=inbox1"></script>
+
     <dialog id="inbox" class="modal-content" aria-labelledby="inboxTitle">
         <h2 id="inboxTitle" class="modal-title" tabindex="-1" autofocus>Уведомления</h2>
         <div id="inboxStatus" class="modal-text" role="status"></div>
@@ -3651,8 +3579,7 @@
             <button class="btn btn-secondary" id="clearCancel" autofocus>Отмена</button>
         </div>
     </dialog>
-    <script src="challenge-sync.js"></script>
-    <script src="inbox.js?v=5"></script>
+
     <dialog id="devicesPanel" class="modal-content" aria-labelledby="devicesTitle">
         <h2 id="devicesTitle" class="modal-title" tabindex="-1" autofocus>Активные устройства</h2>
         <p class="modal-text">Каждый браузер отображается отдельно. Устройство без сети выйдет из аккаунта при следующем подключении к SportApp.</p>
@@ -3669,25 +3596,6 @@
             <button id="deviceCancel" autofocus class="btn btn-secondary">Отмена</button>
         </div>
     </dialog>
-    <script src="devices.js"></script>
-
-<script>
-// =================== SERVICE WORKER ===================
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js', { scope: './' })
-            .then(reg => {
-                console.log('✅ SW зарегистрирован:', reg.scope);
-
-                // ★★★ Проверяем обновления при возврате на вкладку ★★★
-                document.addEventListener('visibilitychange', () => {
-                    if (!document.hidden) reg.update();
-                });
-            })
-            .catch(err => console.warn('SW ошибка:', err));
-    });
-}
-</script> 
 
 <dialog id="premiumSlideshow" aria-label="Предложение PREMIUM">
     <div id="premiumSlideshowStage"></div>
@@ -3695,5 +3603,63 @@ if ('serviceWorker' in navigator) {
         <span><i class="fa-solid fa-crown"></i> Купить PREMIUM</span>
     </button>
 </dialog>
+    <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js" integrity="sha384-yuGdyIzzYtOBlBG6JOWn+Ey9kpq7HocusNuxEGyyohr1eEyXpeEyehIIXC/hznw4" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js" integrity="sha384-lI+CxEx/bCvWP1b0OK13j5HTrTZP7yf1xle8TVOFq2smz6KC1RChTarRV/RHP5PP" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js" integrity="sha384-nwX2Qpkhc2sv6L0ZPkLefLGguao67toSowvePuQvGF6cG+8MUphGI2uI94Ls3JF7" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js" integrity="sha384-MiR5OstmujbPpU5nzD986OTopb4Kveb2WX4EmKuqeCU1hCWlxMYL8gBBY7vDSYLF" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js" integrity="sha384-eeLEhtwdMwD3X9y+8P3Cn7Idl/M+w8H4uZqkgD/2eJVkWIN1yKzEj6XegJ9dL3q0" crossorigin="anonymous"></script>
+    <script defer src="firebase-settings.js"></script>
+    <script defer src="firebase-config.js"></script>
+    <script defer src="vendor/qrcode-1.4.4.js"></script>
+    <script defer src="exercises-catalog.js"></script>
+    <script defer src="programs-data.js"></script>
+    <script defer src="exercise-preload.js"></script>
+    <script defer src="js/security.js"></script>
+    <script defer src="first-run.js"></script>
+    <script defer src="auth-flow.js"></script>
+    <script defer src="js/core.js"></script>
+    <script defer src="js/storage.js"></script>
+    <script defer src="js/navigation.js"></script>
+    <script defer src="js/appearance.js"></script>
+    <script defer src="js/catalog.js"></script>
+    <script defer src="js/layout.js"></script>
+    <script defer src="js/progress.js"></script>
+    <script defer src="js/workout-session.js"></script>
+    <script defer src="js/cooperative.js"></script>
+    <script defer src="js/workouts.js"></script>
+    <script defer src="js/workout-editor.js"></script>
+    <script defer src="js/history.js"></script>
+    <script defer src="js/statistics.js"></script>
+    <script defer src="js/measurements.js"></script>
+    <script defer src="js/profile.js"></script>
+    <script defer src="js/account.js"></script>
+    <script defer src="js/notifications.js"></script>
+    <script defer src="js/friends.js"></script>
+    <script defer src="js/friends-history.js"></script>
+    <script defer src="js/rankings.js"></script>
+    <script defer src="js/premium.js"></script>
+    <script defer src="js/tutorial.js"></script>
+    <script defer src="js/tasks.js"></script>
+    <script defer src="js/daily-tasks.js"></script>
+    <script defer src="js/programs.js"></script>
+    <script defer src="js/program-editor.js"></script>
+    <script defer src="js/carousel.js"></script>
+    <script defer src="js/support.js"></script>
+    <script defer src="js/profile-sharing.js"></script>
+    <script defer src="js/legal.js"></script>
+    <script defer src="js/sharing.js"></script>
+    <script defer src="js/feed.js"></script>
+    <script defer src="js/post-editor.js"></script>
+    <script defer src="js/pwa.js"></script>
+    <script defer src="js/changelog.js"></script>
+    <script defer src="js/challenges.js"></script>
+    <script defer src="personal-workout-exit.js"></script>
+    <script defer src="workout-audio.js"></script>
+    <script defer src="exercise-info.js"></script>
+    <script defer src="push-notifications.js"></script>
+    <script defer src="challenge-sync.js"></script>
+    <script defer src="inbox.js"></script>
+    <script defer src="devices.js"></script>
+    <script defer src="app.js"></script>
 </body>
 </html>

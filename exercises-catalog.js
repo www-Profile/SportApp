@@ -414,40 +414,6 @@ const TIMED_EXERCISE_SIDE_FRAMES = new Map([
     ]]
 ]);
 
-function filterExercisesByInventory(userInventory) {
-    if (typeof EXERCISES_CATALOG === 'undefined') return [];
-    
-    return EXERCISES_CATALOG.filter(ex => {
-        if (!ex.equipment || !Array.isArray(ex.equipment) || ex.equipment.length === 0) {
-            return true;
-        }
-        
-        if (userInventory.length === 0) {
-            return ex.equipment.includes('bodyweight') || ex.equipment.includes('none');
-        }
-        
-        return ex.equipment.some(item => 
-            userInventory.includes(item) || item === 'bodyweight' || item === 'none'
-        );
-    });
-}
-
-// =================== ПОЛУЧЕНИЕ ИНВЕНТАРЯ ПОЛЬЗОВАТЕЛЯ ===================
-function getUserInventoryFromStorage() {
-    try {
-        const saved = localStorage.getItem('userInventory');
-        if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed)) {
-                return parsed;
-            }
-        }
-    } catch (e) {
-        console.warn('Ошибка чтения инвентаря:', e);
-    }
-    return [];
-}
-
 // =================== ГОТОВЫЕ ТРЕНИРОВКИ (АДАПТИВНЫЕ) ===================
 // Структура тренировки:
 // {

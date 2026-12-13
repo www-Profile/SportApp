@@ -105,7 +105,7 @@ const AuthFlow = (() => {
         }
         if (key === 'signupPassword' || key === 'newPassword') {
             input.onblur = () => {
-                if (input.value && !checks(input.value).every(Boolean))
+                if (input.value && !passwordChecks(input.value).every(Boolean))
                     status.textContent = 'Используйте минимум 8 символов, включая букву и цифру.';
             };
         }
@@ -141,10 +141,9 @@ const AuthFlow = (() => {
             span.append(suffix);
         }
     }
-    const checks = (value) => [Array.from(value).length >= 8, /\p{L}/u.test(value), /[0-9]/.test(value)];
     function validate() {
         const password = screen === 'resetNew' ? draft.newPassword : draft.signupPassword;
-        const passed = checks(password || '');
+        const passed = passwordChecks(password || '');
         let ok = true;
         if (screen === 'name') ok = Boolean(draft.name?.trim());
         if (screen === 'loginPassword') ok = Boolean(draft.loginPassword);

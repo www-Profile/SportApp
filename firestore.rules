@@ -7,104 +7,196 @@ service cloud.firestore {
     function changedOnly(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
-    // A signup may record its name before it receives a verification email.
-    // The rest of the application requires a verified Firebase ID token.
+    function next() { return request.resource.data; }
+    function shortText(s, n) { return s is string && s.size() <= n; }
+    function toggledSelf(before, after) {
+      let me = request.auth.uid;
+      return before is list && after is list &&
+        ((!(me in before) && after == before.concat([me])) ||
+         (me in before && after == before.removeAll([me])));
+    }
+    function acceptedRequest(id, sender, recipient) {
+      let r = getAfter(/databases/$(database)/documents/friendRequests/$(id)).data;
+      return r.from == sender && r.to == recipient && r.status == 'accepted' && r.acceptedAt == request.time;
+    }
+    // ID и время фиксируются вместе с созданием ровно одного документа.
+    function passedGate(key, id, wait) {
+      let path = /databases/$(database)/documents/accountOnboarding/$(request.auth.uid);
+      let before = get(path).data.get(key, {});
+      let after = getAfter(path).data[key];
+      return after.id == id && after.at == request.time &&
+        before.get('at',timestamp.value(0)) + wait <= request.time;
+    }
+    match /appCapabilities/privacyV1 {
+      allow get: if isAuth();
+    }
     match /accountOnboarding/{uid} {
+      function gateValid(key) {
+        return !next().diff(resource.data).affectedKeys().hasAny([key]) ||
+          (next()[key].keys().hasOnly(['id','at']) && shortText(next()[key].id,128)
+            && next()[key].at == request.time);
+      }
       allow get: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid && (
-        (request.resource.data.keys().hasOnly(['stage', 'signupName'])
-         && request.resource.data.stage == 'welcome'
-         && request.resource.data.signupName is string
-         && request.resource.data.signupName.size() > 0
-         && request.resource.data.signupName.size() <= 30)
-        || (isAuth() && request.resource.data.keys().hasOnly(['stage'])
-            && request.resource.data.stage in ['welcome', 'rules']));
-      allow update: if isOwner(uid)
-        && request.resource.data.stage in ['welcome','offer','gender','inventory','body','learn','tutorial','rules','done']
-        && (request.resource.data.stage != 'done' || (
-          request.resource.data.rulesVersion == 1
-          && request.resource.data.acceptedAt is timestamp
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['rulesVersion','acceptedAt','stage'])
-              || request.resource.data.acceptedAt == request.time)));
-      allow delete: if isOwner(uid);
+        (next().keys().hasOnly(['stage', 'signupName']) && next().stage == 'welcome'
+          && shortText(next().signupName,30) && next().signupName.size() > 0) ||
+        (isAuth() && next().keys().hasOnly(['stage']) && next().stage in ['welcome','rules']));
+      allow update: if isOwner(uid) && changedOnly([
+          'stage','rulesVersion','acceptedAt','skippedProfile','skippedTutorial','deviceSessions',
+          'settings','customWorkouts','myPrograms','programProgress','supportLastSent',
+          'fcmTokens','supportGate','premiumGate','postGate'
+        ]) && gateValid('supportGate') && gateValid('premiumGate') && gateValid('postGate')
+        && next().get('fcmTokens',[]) is list && next().get('fcmTokens',[]).size() <= 100
+        && next().get('deviceSessions',{}) is map
+        && next().stage in ['welcome','offer','gender','inventory','body','learn','tutorial','rules','done']
+        && (next().stage != 'done' || (next().rulesVersion == 1 && next().acceptedAt is timestamp
+          && (!next().diff(resource.data).affectedKeys().hasAny(['rulesVersion','acceptedAt','stage'])
+              || next().acceptedAt == request.time)));
+      allow delete: if isOwner(uid) && !existsAfter(/databases/$(database)/documents/users/$(uid));
     }
     match /users/{uid} {
+      // Карточки участников доступны подтверждённым аккаунтам.
       allow read: if isAuth();
-      allow create: if isOwner(uid) && request.resource.data.get('premium', false) == false;
-      // Existing profiles may initialize a missing flag once, only to false.
-      allow update: if isOwner(uid)
-        && !('premium' in resource.data)
-        && request.resource.data.premium == false
-        && changedOnly(['premium']);
-      allow update: if (isOwner(uid) && changedOnly([
-        'displayName','avatar','gender','inventory','settings','layouts','totalXp','achievements','streakDays',
-        'tutorialCompleted','friendsHistoryVisible','achievementsVisible','lastSeenAt','blocksState',
-        'firstTasks','dailyTasks','monthlyBadges','customWorkouts','emailVerified','prevLevel',
-        'supportLastSent','lastPostDate','friends','fcmToken','fcmTokens','email'
-      ]) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
-             || request.resource.data.email == request.auth.token.email))
-        || (isAuth() && changedOnly(['friends'])
-            && request.resource.data.friends.hasAll(resource.data.friends)
-            && request.resource.data.friends.hasAll([request.auth.uid]));
+      allow create: if isOwner(uid) && next().keys().hasOnly([
+          'displayName','avatar','level','totalXp','createdAt','lastSeenAt','emailVerified',
+          'premium','tutorialCompleted','inventory','gender'
+        ]) && shortText(next().displayName,100) && next().get('premium',false) == false
+        && next().get('level',1) == 1 && next().get('totalXp',0) == 0;
+      allow update: if isOwner(uid) && !('premium' in resource.data)
+        && next().premium == false && changedOnly(['premium']);
+      allow update: if isOwner(uid) && changedOnly([
+          'displayName','avatar','gender','inventory','layouts','totalXp','achievements','streakDays',
+          'tutorialCompleted','friendsHistoryVisible','achievementsVisible','lastSeenAt','blocksState',
+          'firstTasks','dailyTasks','monthlyBadges','emailVerified','prevLevel','lastPostDate','friends'
+        ]) && (!next().diff(resource.data).affectedKeys().hasAny(['displayName'])
+          || shortText(next().displayName,100))
+        && (!next().diff(resource.data).affectedKeys().hasAny(['friends']) || next().friends is list);
+      allow update: if isOwner(uid) && changedOnly([
+          'email','fcmToken','fcmTokens','settings','customWorkouts','myPrograms','programProgress','supportLastSent'
+        ]) && !next().keys().hasAny([
+          'email','fcmToken','fcmTokens','settings','customWorkouts','myPrograms','programProgress','supportLastSent'
+        ]);
+      allow update: if isAuth() && uid != request.auth.uid
+        && toggledSelf(resource.data.friends,next().friends)
+        && ((request.auth.uid in resource.data.friends && changedOnly(['friends'])) ||
+            (changedOnly(['friends','friendReceipt']) &&
+              acceptedRequest(next().friendReceipt,uid,request.auth.uid)));
       allow delete: if isOwner(uid);
     }
     match /workouts/{id} {
+      // Общая статистика и подсчёт результатов вызовов читают завершённые тренировки.
       allow read: if isAuth();
-      allow create: if isOwner(request.resource.data.userId);
-      allow update, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(next().userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(next().userId);
+      allow delete: if isOwner(resource.data.userId);
     }
     match /trainingSessions/{id} {
-      allow read: if isAuth();
-      allow create: if isOwner(request.resource.data.hostId);
-      allow update, delete: if isAuth() && (resource.data.hostId == request.auth.uid || request.auth.uid in resource.data.participantIds);
+      function member() { return isAuth() && request.auth.uid in resource.data.participantIds; }
+      allow read: if member();
+      allow create: if isOwner(next().hostId) && next().hostId in next().participantIds
+        && next().createdAt == request.time && next().status == 'waiting';
+      allow update: if member() && next().hostId == resource.data.hostId
+        && next().createdAt == resource.data.createdAt
+        && (next().participantIds == resource.data.participantIds ||
+            (resource.data.hostId != request.auth.uid &&
+              next().participantIds == resource.data.participantIds.removeAll([request.auth.uid])));
+      allow delete: if isOwner(resource.data.hostId) || (member() &&
+          (resource.data.status in ['finished','cancelled','completed'] ||
+           resource.data.createdAt + duration.value(6,'h') <= request.time));
     }
     match /notifications/{id} {
-      allow read, update: if isOwner(resource.data.to);
-      allow create: if isOwner(request.resource.data.from);
-      allow delete: if isAuth() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      function validInvite(n) {
+        return (n.type == 'friend_accepted' && acceptedRequest(n.requestId,n.to,n.from))
+          || (n.type == 'train_invite' &&
+              get(/databases/$(database)/documents/trainingSessions/$(n.sessionId)).data.hostId == n.from &&
+              n.to in get(/databases/$(database)/documents/trainingSessions/$(n.sessionId)).data.participantIds)
+          || (n.type == 'challenge_invite' &&
+              get(/databases/$(database)/documents/challenges/$(n.challengeId)).data.participantIds[0] == n.from &&
+              n.to in get(/databases/$(database)/documents/challenges/$(n.challengeId)).data.participantIds);
+      }
+      allow read, delete: if isOwner(resource.data.to) || isOwner(resource.data.from);
+      allow create: if isOwner(next().from) && (
+        (next().type == 'inbox_v1' && isOwner(next().to)) ||
+        (next().to != request.auth.uid && shortText(next().to,128)
+          && next().read == false && next().createdAt == request.time
+          && shortText(next().message,500) && validInvite(next())));
+      allow update: if isOwner(resource.data.to) && (
+        (resource.data.type == 'inbox_v1' && isOwner(resource.data.from)
+          && changedOnly(['kind','body','at','ref','seen','answer','hidden'])) ||
+        (changedOnly(['read']) && next().read == true));
     }
     match /friendRequests/{id} {
-      allow read, delete: if isAuth() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
-      allow create: if isOwner(request.resource.data.from);
-      allow update: if isOwner(resource.data.to);
+      allow read, delete: if isOwner(resource.data.from) || isOwner(resource.data.to);
+      allow create: if isOwner(next().from) && next().keys().hasOnly(['from','to','createdAt','status'])
+        && shortText(next().to,128) && next().to != next().from && next().createdAt == request.time
+        && next().status == 'pending';
+      allow update: if isOwner(resource.data.to) && resource.data.status == 'pending'
+        && changedOnly(['status','acceptedAt','newFriend','senderGoal'])
+        && next().status == 'accepted' && next().acceptedAt == request.time
+        && next().newFriend is bool && next().senderGoal in ['first','daily','none'];
     }
     match /userEvents/{id} {
-      allow read: if isAuth();
-      allow create: if isOwner(request.resource.data.userId);
-      allow update, delete: if isOwner(resource.data.userId);
+      allow read: if isOwner(resource.data.userId) || (isAuth() &&
+        get(/databases/$(database)/documents/users/$(resource.data.userId)).data.get('friendsHistoryVisible',true)
+        && request.auth.uid in get(/databases/$(database)/documents/users/$(resource.data.userId)).data.get('friends',[]));
+      allow create: if isOwner(next().userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(next().userId);
+      allow delete: if isOwner(resource.data.userId);
     }
     match /supportMessages/{id} {
-      allow create: if isOwner(request.resource.data.userId);
       allow read: if isOwner(resource.data.userId);
-    }
-    // Retired queue. Owners can remove a legacy entry. It grants no access to other documents.
-    match /pendingDeletions/{uid} {
-      allow get, delete: if signedIn() && request.auth.uid == uid;
-    }
-    match /communityGoals/{id} {
-      allow read, write: if isAuth();
-    }
-    match /measurements/{id} {
-      allow read, delete: if isOwner(resource.data.userId);
-      allow create: if isOwner(request.resource.data.userId);
-      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
-    }
-    match /posts/{id} {
-      allow read: if isAuth();
-      allow create: if isOwner(request.resource.data.userId);
-      allow delete: if isOwner(resource.data.userId);
-      allow update: if isAuth() && (isOwner(resource.data.userId) || changedOnly(['likes']) ||
-        (changedOnly(['downloads']) && request.resource.data.downloads is int
-         && request.resource.data.downloads == resource.data.get('downloads', 0) + 1));
-    }
-    match /challenges/{id} {
-      allow read, delete: if isAuth() && request.auth.uid in resource.data.participantIds;
-      allow create: if isAuth() && request.auth.uid in request.resource.data.participantIds;
-      allow update: if isAuth() && request.auth.uid in resource.data.participantIds && request.auth.uid in request.resource.data.participantIds;
+      allow create: if isOwner(next().userId) && next().keys().hasOnly([
+          'userName','userEmail','userContact','subject','message','userId','status','createdAt'
+        ]) && next().createdAt == request.time && next().status == 'new'
+        && next().subject in ['bug','idea','question','premium','other']
+        && shortText(next().message,1000) && next().message.size() >= 5
+        && shortText(next().userName,100) && shortText(next().userContact,60)
+        && next().userEmail in ['',request.auth.token.email]
+        && passedGate('supportGate',id,duration.value(12,'h'));
     }
     match /premiumRequests/{id} {
       allow read: if isOwner(resource.data.userId);
-      allow create: if isOwner(request.resource.data.userId) && request.resource.data.status == 'pending';
+      allow create: if isOwner(next().userId) && next().keys().hasOnly([
+          'userId','email','displayName','tariff','tariffLabel','price','status','createdAt'
+        ]) && next().createdAt == request.time && next().status == 'pending'
+        && next().email == request.auth.token.email && shortText(next().displayName,100)
+        && shortText(next().tariffLabel,100) && ((next().tariff == 'monthly' && next().price == 190)
+          || (next().tariff == 'yearly' && next().price == 2040))
+        && passedGate('premiumGate',id,duration.value(10,'m'));
+    }
+    match /pendingDeletions/{uid} {
+      allow get, delete: if signedIn() && request.auth.uid == uid;
+    }
+    match /measurements/{id} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(next().userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(next().userId);
+    }
+    match /posts/{id} {
+      allow read: if isAuth();
+      allow create: if isOwner(next().userId) && next().createdAt == request.time
+        && next().contentType in ['workout','program'] && next().likes == [] && next().downloads == 0
+        && shortText(next().workoutTitle,300) && shortText(next().userName,100)
+        && next().imageData is string && next().imageData.matches('data:image/(jpeg|png|webp);base64,.*')
+        && (!('programData' in next()) || next().programShareLink == true)
+        && passedGate('postGate',id,duration.value(30,'s'));
+      allow delete: if isOwner(resource.data.userId);
+      allow update: if isAuth() && (
+        (changedOnly(['likes']) && toggledSelf(resource.data.get('likes',[]),next().likes)) ||
+        (changedOnly(['downloads']) && next().downloads is int && next().downloads == resource.data.get('downloads',0)+1) ||
+        (isOwner(resource.data.userId) && changedOnly(['programShareUrl'])
+          && resource.data.programShareLink == true && shortText(next().programShareUrl,512)));
+    }
+    match /challenges/{id} {
+      function member() { return isAuth() && request.auth.uid in resource.data.participantIds; }
+      allow read: if member();
+      allow create: if isAuth() && next().participantIds[0] == request.auth.uid
+        && next().participants[0].id == request.auth.uid && next().status == 'pending'
+        && next().createdAt == request.time && next().participantIds.size() >= 2;
+      allow update: if member() && changedOnly(['participants','status','startedAt','endDate',
+          'completedAt','winners','completedReason','hiddenFor','resultShownFor','seenBy','baseline','baselineAt'])
+        && next().status in ['pending','active','completed','cancelled','declined'];
+      allow delete: if member() && (resource.data.status != 'active' || resource.data.participantIds[0] == request.auth.uid);
     }
   }
 }
