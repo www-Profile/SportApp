@@ -17989,17 +17989,6 @@ async function sendSupportMessage() {
 
         console.log('✅ Сообщение сохранено в Firestore');
 
-        // После сохранения в Firestore
-const supportDataForVk = {
-    userName: profile.displayName || 'Пользователь',
-    userEmail: user.email,
-    userContact: contact, // из формы
-    subject: subject,     // из формы
-    message: message      // из формы
-};
-// Отправляем уведомление в VK (не дожидаясь завершения, чтобы не тормозить UI)
-sendVkNotification(supportDataForVk);
-
         // ★★★ 2. СОХРАНЯЕМ ВРЕМЯ ОТПРАВКИ ★★★
         const sentAt = Date.now();
         localStorage.setItem(SUPPORT_COOLDOWN_KEY, String(sentAt));
@@ -19172,56 +19161,6 @@ function applyGenderToUI(gender) {
     document.querySelectorAll('#profileEdit .toggle-btn[data-gender]').forEach(btn => {
         btn.classList.toggle('toggle-btn-active', btn.dataset.gender === g);
     });
-}
-
-/**
- * Отправляет уведомление о новом сообщении в поддержку в личные сообщения VK.
- * @param {Object} supportData - Данные из формы поддержки.
- */
-async function sendVkNotification(supportData) {
-    // ⚠️ ВАЖНО: Замените на ваш реальный токен и ID.
-    // В целях безопасности лучше хранить их в переменных окружения (например, на сервере),
-    // а не в клиентском коде.
-    const VK_ACCESS_TOKEN = 'vk1.a.wpCQAKqGslU2sTOYFF0tmcf-sHMcCCvTVB_vgKireR3-ja-tDd5XD495bbfWebuBO9xloM04YIRuiq3FbQRyZRent8GWydI0yfvOwKWT84WfUY9uUfV5FfomyxWpS1wpYkTfMm37Ih8ElWhggH3_IiUErNGFPnmSnx6LvrkImIzm75E_5OrjFF5ec9-GHEKP_7ZZq0byF8FbTZT-B6p0Zg'; 
-    const YOUR_VK_USER_ID = '624264487'; // Числовой ID, например 12345678
-    const VK_API_VERSION = '5.199';
-
-    // Формируем текст уведомления
-    const message = `
-🔔 Новое сообщение из SportApp!
-
-👤 От: ${supportData.userName || 'Пользователь'} (${supportData.userEmail || 'без email'})
-📞 Контакт: ${supportData.userContact || 'не указан'}
-📂 Тема: ${supportData.subject}
-
-💬 Сообщение:
-${supportData.message}
-    `.trim();
-
-    try {
-        const response = await fetch('https://api.vk.com/method/messages.send', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: new URLSearchParams({
-                'user_id': YOUR_VK_USER_ID,      // Кому отправляем
-                'message': message,              // Текст сообщения
-                'access_token': VK_ACCESS_TOKEN, // Токен сообщества
-                'v': VK_API_VERSION,             // Версия API
-                'random_id': Math.floor(Math.random() * 2**31) // Уникальный ID, чтобы избежать дублей
-            })
-        });
-
-        const result = await response.json();
-        if (result.error) {
-            console.error('VK API error:', result.error);
-        } else {
-            console.log('VK уведомление отправлено!', result);
-        }
-    } catch (error) {
-        console.error('Не удалось отправить VK уведомление:', error);
-    }
 }
 
 // =================== ПРОГРЕСС ТЕЛА (ЗАМЕРЫ) ===================
@@ -23507,7 +23446,7 @@ const FCM = {
                 return;
             }
 
-            console.log('📬 FCM Token:', this.token);
+
 
             // ★ Сохраняем в массив (для нескольких устройств)
             await firebase.firestore()
@@ -25322,26 +25261,8 @@ async function submitPremiumPaymentRequest() {
             createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        // 2. Отправляем уведомление в VK
-        const now2 = new Date();
-        const dateStr = now2.toLocaleString('ru-RU', {
-            day: '2-digit', month: '2-digit', year: 'numeric',
-            hour: '2-digit', minute: '2-digit'
-        });
-
-        const vkMessage =
-            `💳 Новая заявка на PREMIUM\n\n` +
-            `👤 Имя: ${user.displayName || 'Пользователь'}\n` +
-            `📧 Email: ${user.email || '—'}\n` +
-            `🆔 UID: ${user.uid}\n` +
-            `📦 Тариф: ${cfg.label}\n` +
-            `💰 Сумма: ${cfg.price} ₽\n` +
-            `🕐 Время: ${dateStr}`;
-
-        sendVkAdminMessage(vkMessage);
-
         closeModal('premiumPaymentModal');
-        showToast('✅ Заявка отправлена! Активируем в течение 15 минут');
+        showToast('✅ Заявка на Premium отправлена на проверку.');
 
         if (btn) {
             btn.disabled = false;
@@ -25358,109 +25279,4 @@ async function submitPremiumPaymentRequest() {
     }
 }
 window.submitPremiumPaymentRequest = submitPremiumPaymentRequest;
-
-// =================== VK: УНИВЕРСАЛЬНАЯ ОТПРАВКА ===================
-const VK_ADMIN_CONFIG = {
-    accessToken: 'vk1.a.wpCQAKqGslU2sTOYFF0tmcf-sHMcCCvTVB_vgKireR3-ja-tDd5XD495bbfWebuBO9xloM04YIRuiq3FbQRyZRent8GWydI0yfvOwKWT84WfUY9uUfV5FfomyxWpS1wpYkTfMm37Ih8ElWhggH3_IiUErNGFPnmSnx6LvrkImIzm75E_5OrjFF5ec9-GHEKP_7ZZq0byF8FbTZT-B6p0Zg',
-    userId: '624264487',
-    apiVersion: '5.199'
-};
-
-async function sendVkAdminMessage(message) {
-    if (!VK_ADMIN_CONFIG.accessToken || !VK_ADMIN_CONFIG.userId) return false;
-
-    try {
-        const resp = await fetch('https://api.vk.com/method/messages.send', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-                user_id: VK_ADMIN_CONFIG.userId,
-                message: message,
-                access_token: VK_ADMIN_CONFIG.accessToken,
-                v: VK_ADMIN_CONFIG.apiVersion,
-                random_id: Math.floor(Math.random() * 2 ** 31)
-            })
-        });
-
-        const result = await resp.json();
-        if (result.error) {
-            console.error('❌ VK API error:', result.error);
-            return false;
-        }
-        console.log('✅ VK-уведомление отправлено');
-        return true;
-    } catch (e) {
-        console.error('❌ Не удалось отправить VK:', e);
-        return false;
-    }
-}
-window.sendVkAdminMessage = sendVkAdminMessage;
-
-// =================== АКТИВАЦИЯ PREMIUM (ТОЛЬКО ДЛЯ АДМИНА) ===================
-async function activatePremiumByEmail(email) {
-    if (!email) {
-        console.log('❌ Укажи email: activatePremiumByEmail("user@mail.ru")');
-        return;
-    }
-    try {
-        const snap = await firebase.firestore()
-            .collection('users')
-            .where('email', '==', email)
-            .limit(1)
-            .get();
-
-        if (snap.empty) {
-            console.log('❌ Пользователь не найден:', email);
-            return;
-        }
-
-        const doc = snap.docs[0];
-        await doc.ref.update({ premium: true });
-        console.log('✅ PREMIUM активирован:', email, '(uid:', doc.id + ')');
-        showToast('✅ PREMIUM активирован: ' + email);
-    } catch (e) {
-        console.error('Ошибка активации:', e);
-    }
-}
-window.activatePremiumByEmail = activatePremiumByEmail;
-
-async function activatePremiumByUid(uid) {
-    if (!uid) {
-        console.log('❌ Укажи UID: activatePremiumByUid("abc123...")');
-        return;
-    }
-    try {
-        // 1. Активируем PREMIUM
-        await firebase.firestore().collection('users').doc(uid).update({ premium: true });
-
-        // 2. Помечаем все pending-заявки этого юзера как activated
-        const snap = await firebase.firestore()
-            .collection('premiumRequests')
-            .where('userId', '==', uid)
-            .where('status', '==', 'pending')
-            .get();
-
-        const batch = firebase.firestore().batch();
-        snap.docs.forEach(d => {
-            batch.update(d.ref, {
-                status: 'activated',
-                activatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-        });
-        await batch.commit();
-
-        // 3. Сбрасываем кэш профиля, если активировали себя
-        const me = firebase.auth().currentUser;
-        if (me && me.uid === uid) {
-            Cache.clearProfile(uid);
-            await loadProfile();
-        }
-
-        console.log('✅ PREMIUM активирован (uid):', uid);
-        showToast('✅ PREMIUM активирован');
-    } catch (e) {
-        console.error('Ошибка активации:', e);
-    }
-}
-window.activatePremiumByUid = activatePremiumByUid;
 
