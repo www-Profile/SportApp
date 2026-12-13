@@ -16,7 +16,6 @@
         loading = false,
         failed = false,
         raw,
-        selected,
         plan,
         reminder;
     const monday = () => today - weekday(today);
@@ -166,26 +165,20 @@
             });
         const time = plan.days[now]?.time;
         if (time && rows(now).some((_, j) => !done.has(now + ':' + j))) reminder = time;
-        const bar = el(body, 'div', '', 'wp-line');
-        el(bar, 'span', plan.weeks > 1 ? 'Неделя ' + (w + 1) + ' из ' + plan.weeks : 'На этой неделе');
+        const header = el(body, 'div', '', 'wp-line');
+        const hasPlan = Object.values(plan.days).some((d) => d.rest || d.items.length);
         el(
-            bar,
+            header,
             'span',
-            failed
-                ? 'Данные из кеша'
-                : loading
-                  ? 'Загрузка…'
-                  : total
-                    ? 'Выполнено ' + done.size + ' из ' + total
-                    : 'Составьте свой план',
+            !hasPlan
+                ? 'Нажмите на день, чтобы начать'
+                : plan.weeks > 1
+                  ? 'Сейчас неделя ' + (w + 1) + ' из ' + plan.weeks
+                  : total && !loading && !failed
+                    ? 'За неделю: ' + done.size + ' из ' + total
+                    : 'План на неделю',
         );
-        icon(bar, 'sliders', 'Настройки плана', () => settings());
-        if (total) {
-            const progress = el(body, 'progress');
-            progress.max = total;
-            progress.value = done.size;
-            progress.setAttribute('aria-label', 'Выполнено за неделю');
-        }
+        button(header, 'Настройки', () => settings(), 'wp-link').setAttribute('aria-label', 'Настройки плана');
         const grid = el(body, 'div', '', 'wp-grid');
         days.forEach((name, i) =>
             el(
@@ -200,17 +193,8 @@
             const list = rows(i),
                 rest = plan.days[i]?.rest,
                 item = map.get(list[0]);
-            const b = button(
-                grid,
-                '',
-                () => {
-                    selected = i;
-                    render();
-                    body.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
-                },
-                'wp-day',
-            );
-            b.setAttribute('aria-pressed', String(i === selected));
+            const b = button(grid, '', () => edit(i), 'wp-day');
+            b.setAttribute('aria-haspopup', 'dialog');
             if (i === now) b.setAttribute('aria-current', 'date');
             const complete = list.length && list.every((x, j) => done.has(i + ':' + j));
             const missed = list.length && !complete && !failed && !loading && i >= first && i < now;
@@ -232,32 +216,19 @@
                 const img = el(b, 'img');
                 img.src = item.image;
                 img.alt = '';
-            } else
-                el(
-                    b,
-                    'i',
-                    '',
-                    'fa-solid fa-' +
-                        (rest ? 'moon' : item ? 'dumbbell' : list.length ? 'triangle-exclamation' : 'plus'),
-                );
-            if (list.length > 1) el(b, 'small', list.length);
+            } else if (rest || list.length)
+                el(b, 'i', '', 'fa-solid fa-' + (rest ? 'moon' : item ? 'dumbbell' : 'triangle-exclamation'));
+            else el(b, 'span', '–', 'wp-empty');
             if (complete || missed)
                 el(b, 'b', complete ? '✓' : '!', 'wp-mark ' + (complete ? 'wp-ok' : 'wp-miss'));
         }
-        const i = selected;
-        const header = el(body, 'div', '', 'wp-line wp-heading');
-        el(
-            header,
-            'strong',
-            days[i % 7] +
-                (i === now ? ' · Сегодня' : plan.weeks > 1 ? ' · Неделя ' + (1 + Math.floor(i / 7)) : ''),
-        );
-        if (plan.days[i]?.time) el(header, 'span', '⏱ ' + plan.days[i].time);
-        icon(header, 'pen', 'Изменить день', () => edit(i));
+        const i = now;
+        if (!hasPlan) return;
         if (!rows(i).length) {
-            if (plan.days[i]?.rest) el(body, 'p', 'День отдыха', 'modal-text');
-            else button(body, 'Добавить тренировку', () => edit(i));
+            el(body, 'div', plan.days[i]?.rest ? 'Сегодня отдых' : 'На сегодня тренировок нет', 'wp-today');
+            return;
         }
+        el(body, 'div', 'Сегодня' + (time ? ' · ' + time : ''), 'wp-today');
         rows(i).forEach((key, j) => {
             const item = map.get(key),
                 completed = done.has(i + ':' + j);
@@ -330,8 +301,9 @@
             rest = !!plan.days[i]?.rest;
         dialog(days[i % 7] + (plan.weeks > 1 ? ' · Неделя ' + (1 + Math.floor(i / 7)) : ''));
         const lines = el(modal, 'div');
-        const select = picker(modal, 'Добавить тренировку');
+        const select = picker(modal, 'Тренировка');
         option(select, 'Выберите тренировку', '');
+        const restOption = option(select, 'День отдыха', 'rest');
         const groups = new Map();
         for (const [key, item] of map) {
             if (!groups.has(item.group)) {
@@ -343,7 +315,10 @@
         }
         select.onchange = () => {
             if (!select.value) return;
-            if (map.get(select.value)?.params.isPremium && !hasPremium())
+            if (select.value === 'rest') {
+                rest = true;
+                draw();
+            } else if (map.get(select.value)?.params.isPremium && !hasPremium())
                 showToast('Для этой тренировки нужен Premium');
             else if (list.length >= 12) showToast('До 12 тренировок в день');
             else {
@@ -353,7 +328,9 @@
             }
             select.value = '';
         };
-        const copy = picker(modal, 'Скопировать расписание');
+        const extra = el(modal, 'details', '', 'wp-extra');
+        el(extra, 'summary', 'Дополнительно');
+        const copy = picker(extra, 'Скопировать расписание');
         option(copy, 'Выберите другой день', '');
         for (let n = 0; n < plan.weeks * 7; n++)
             if (n !== i && (rows(n).length || plan.days[n]?.rest))
@@ -368,20 +345,21 @@
             copy.value = '';
             draw();
         };
-        const field = el(modal, 'label', 'Напомнить в открытом приложении', 'wp-field');
+        const field = el(extra, 'label', 'Напомнить в открытом приложении', 'wp-field');
         const clock = el(field, 'input');
         clock.type = 'time';
         clock.value = next.days[i]?.time || '';
-        const toggle = button(modal, '', () => {
-            rest = !rest;
-            list = [];
-            draw();
-        });
         function draw() {
             lines.replaceChildren();
             field.hidden = !list.length;
-            toggle.textContent = rest ? 'Убрать день отдыха' : 'Назначить день отдыха';
-            if (!list.length) el(lines, 'p', rest ? 'День отдыха' : 'Тренировок пока нет', 'modal-text');
+            restOption.hidden = !!list.length || rest;
+            if (rest) {
+                const row = el(lines, 'div', '', 'wp-line');
+                el(row, 'span', 'День отдыха');
+                button(row, 'Убрать', () => {rest = false;draw();}, 'wp-link');
+            }
+            extra.hidden = field.hidden && copy.parentNode.hidden;
+            select.parentNode.firstChild.textContent = list.length ? 'Добавить ещё' : 'Тренировка';
             list.forEach((key, j) => {
                 const row = el(lines, 'div', '', 'wp-line');
                 el(row, 'span', map.get(key)?.title || 'Тренировка удалена');
@@ -406,15 +384,17 @@
         const save = writer(),
             next = structuredClone(plan);
         dialog('Настройки плана');
-        const select = picker(modal, 'Продолжительность цикла');
+        const select = picker(modal, 'Сколько недель в плане?');
         ['1 неделя', '2 недели', '3 недели', '4 недели'].forEach((x, i) => option(select, x, i + 1));
         select.value = String(plan.weeks);
+        const extra = el(modal, 'details', '', 'wp-extra');
+        el(extra, 'summary', 'Дополнительно');
         for (const [key, label] of [
             ['compact', 'Показывать только текущую неделю'],
-            ['repeat', 'Повторять цикл'],
+            ['repeat', 'Повторять план'],
             ['restart', 'Считать эту неделю первой'],
         ]) {
-            const row = el(modal, 'label', '', 'wp-line');
+            const row = el(extra, 'label', '', 'wp-line');
             const box = el(row, 'input');
             box.type = 'checkbox';
             box.checked = key === 'restart' ? restart : !!next[key];
@@ -422,13 +402,7 @@
             box.onchange = () => (next[key] = box.checked);
             el(row, 'span', label);
         }
-        el(
-            modal,
-            'p',
-            'Цикл начинается в понедельник. При сокращении цикла скрытые недели сохранятся.',
-            'modal-text',
-        );
-        button(modal, 'Очистить план', () => {
+        button(extra, 'Очистить план', () => {
             dialog('Очистить план?');
             el(modal, 'p', 'Расписание всех недель будет удалено. История тренировок сохранится.', 'modal-text');
             const group = el(modal, 'div', '', 'wp-actions');
@@ -455,7 +429,6 @@
         const day = serial(new Date());
         if (day !== today) {
             today = day;
-            selected = current();
         }
         render();
     }
@@ -484,7 +457,7 @@
                     root.hidden = true;
                     return;
                 }
-                selected = current();
+
                 root.hidden = false;
                 render();
             },
@@ -510,8 +483,8 @@
         showToast('⏰ Пора тренироваться! Откройте план тренировок.', 8000);
     }
     setInterval(tick, 15000);
-    window.addEventListener('weekly-saved', ({detail}) => {
-        if (!plan || !failed || ref.id !== detail.uid || history.some(a => a.id === detail.workout.id)) return;
+    window.addEventListener('weekly-saved', ({ detail }) => {
+        if (!plan || !failed || ref.id !== detail.uid || history.some((a) => a.id === detail.workout.id)) return;
         history = [detail.workout, ...history];
         render();
     });

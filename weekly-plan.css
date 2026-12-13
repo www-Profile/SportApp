@@ -82,28 +82,35 @@ body.theme-dark-mode :is(#planBody, #planModal .modal-content) {
     font-size: 0.95rem;
     flex-shrink: 0;
 }
-#planBody progress {
-    display: block;
-    width: 100%;
-    height: 5px;
-    border: none;
-    border-radius: 8px;
-    overflow: hidden;
-    background: var(--wp-edge);
-    accent-color: var(--accent);
+.wp-link,
+.wp-extra summary {
+    background: transparent;
+    border: 0;
+    color: var(--accent);
+    cursor: pointer;
+    font: inherit;
+    padding: 0.45rem 0;
 }
-#planBody progress::-webkit-progress-bar {
-    background: var(--wp-edge);
+.wp-extra {
+    margin: 0.3rem 0;
+    text-align: left;
 }
-#planBody progress::-webkit-progress-value {
-    background: var(--accent);
-    border-radius: 8px;
+.wp-extra[open] summary {
+    font-weight: 600;
+}
+.wp-today {
+    margin-top: 0.7rem;
+    font-weight: 600;
+}
+.wp-empty {
+    color: var(--slate);
+    font-size: 1rem;
 }
 .wp-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: clamp(4px, 1.3vw, 9px);
-    margin: 0.65rem auto 0.3rem;
+    margin: 0.2rem auto;
     max-width: 490px;
     text-align: center;
 }
@@ -132,12 +139,9 @@ body.theme-dark-mode :is(#planBody, #planModal .modal-content) {
     border-color: var(--accent);
     box-shadow: inset 0 0 0 1px var(--accent);
 }
-.wp-day[aria-pressed='true'] {
+.wp-day[aria-current],
+.wp-day:hover {
     background: var(--wp-soft);
-}
-.wp-day[aria-pressed='true']:not([aria-current]) {
-    border-style: dashed;
-    border-color: var(--accent);
 }
 .wp-day img {
     width: 67%;
@@ -148,7 +152,6 @@ body.theme-dark-mode :is(#planBody, #planModal .modal-content) {
 .wp-day .fa-moon {
     color: var(--slate);
 }
-.wp-day small,
 .wp-mark {
     position: absolute;
     display: grid;
@@ -159,11 +162,7 @@ body.theme-dark-mode :is(#planBody, #planModal .modal-content) {
     color: white;
     font-size: 10px;
     background: var(--accent);
-    top: -4px;
-    right: -3px;
-}
-.wp-mark {
-    top: auto;
+
     bottom: -3px;
     left: -3px;
     right: auto;
@@ -173,10 +172,6 @@ body.theme-dark-mode :is(#planBody, #planModal .modal-content) {
 }
 .wp-miss {
     background: var(--danger, #d33);
-}
-.wp-heading {
-    margin: 0.5rem 0 0.2rem;
-    font-size: 0.88rem;
 }
 .wp-workout {
     width: 100%;
