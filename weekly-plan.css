@@ -233,3 +233,19 @@ body.theme-dark-mode :is(#planBody, :is(#planModal, #planClearModal) .modal-cont
 .wp-entry .wp-icon:last-child {
     color: var(--danger);
 }
+.wp-list-title + .wp-list {
+    margin: 0.5rem 0 1rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--wp-edge) 32%, var(--wp-bg));
+    border: 1.5px solid var(--wp-edge);
+}
+.wp-entry.wp-rest {
+    gap: 0.65rem;
+    padding-inline: 0.5rem;
+    font-weight: 500;
+}
+.wp-rest .fa-moon {
+    color: var(--accent);
+    font-size: 1rem;
+}

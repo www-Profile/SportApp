@@ -230,19 +230,10 @@
             el(b, 'span', completed ? '✓ Выполнено' : item ? 'Открыть ›' : 'Изменить');
         });
     }
-    // Reopening a day during the closing animation must cancel its pending hide.
-    let hideTimer;
     function hidePlan() {
-        clearTimeout(hideTimer);
-        overlay.classList.remove('modal-overlay-visible');
-        overlay.classList.add('modal-overlay-closing');
-        hideTimer = setTimeout(() => {
-            overlay.style.display = 'none';
-            overlay.classList.remove('modal-overlay-closing');
-        }, 600);
+        closeModal('planModal');
     }
     function dialog(title) {
-        clearTimeout(hideTimer);
         sorter?.destroy();
         sorter = null;
         modal.replaceChildren();
@@ -335,6 +326,8 @@
             lines.replaceChildren();
             if (!list.length) {
                 const row = el(lines, 'div', '', 'wp-entry');
+                row.classList.add('wp-rest');
+                el(row, 'i', '', 'fa-solid fa-moon').setAttribute('aria-hidden', 'true');
                 el(row, 'span', 'День отдыха');
             }
             list.forEach((key, j) => {
@@ -402,7 +395,7 @@
     const erase = button(confirmActions, 'Очистить', null, 'btn btn-danger');
     const dismiss = button(confirmActions, 'Отмена', null);
     function closeQuestion(returnFocus) {
-        closeModal(confirmLayer.id);
+        _rawCloseModal(confirmLayer.id);
         setTimeout(() => {
             overlay.inert = false;
             if (returnFocus) overlay.querySelector('.wp-tools button')?.focus();
@@ -422,7 +415,8 @@
                 erase.disabled = dismiss.disabled = false;
             }
         };
-        openModal(confirmLayer.id);
+        // The confirmation belongs to the active settings modal, not the next queue slot.
+        _rawOpenModal(confirmLayer.id);
         dismiss.focus({ preventScroll: true });
     }
     document.addEventListener('keydown', (e) => {
@@ -489,6 +483,7 @@
         ref = plan = null;
         body.replaceChildren();
         modal.replaceChildren();
+        if (overlay.classList.contains('modal-overlay-visible')) hidePlan();
         overlay.inert = modal.inert = false;
         for (const layer of [confirmLayer, overlay]) {
             layer.classList.remove('modal-overlay-visible', 'modal-overlay-closing');
