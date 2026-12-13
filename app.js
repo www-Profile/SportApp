@@ -6990,7 +6990,7 @@ async function initializeAccount(user) {
         enterApp();
         FirstRun.render();
         setupInviteListener(user);
-        setupFriendAcceptedListener(user);
+
         exercisePhotos.startup().catch(console.warn);
         if (typeof refreshAutoCarousel === 'function') refreshAutoCarousel();
 
@@ -7020,6 +7020,8 @@ async function initializeAccount(user) {
 // ★★★ ЗАГРУЖАЕМ ЗАДАНИЯ ★★★
 await loadTasks();
 await initDailyTasks();
+if (!current()) return;
+setupFriendAcceptedListener(user);
 
 // ★★★ ЗАГРУЖАЕМ ЛИЧНЫЕ ТРЕНИРОВКИ ★★★
 const customWorkouts = await syncLoadWithFallback('customWorkouts', 'myCustomWorkouts', []);
@@ -7355,11 +7357,19 @@ async function sendFriendRequest(toUserId) {
     const status = await getFriendshipStatus(toUserId);
     if (status !== 'none') return { success: false, error: 'Заявка уже отправлена или вы уже друзья' };
     try {
-        await firebase.firestore().collection('friendRequests').add({
-            from: user.uid,
-            to: toUserId,
-            status: 'pending',
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        // The sender must own an array before the recipient can append under Firestore rules.
+        const db = firebase.firestore();
+        const self = db.collection('users').doc(user.uid);
+        const request = db.collection('friendRequests').doc();
+        await db.runTransaction(async tx => {
+            const profile = await tx.get(self);
+            if (!Array.isArray(profile.data()?.friends)) tx.update(self, {friends: []});
+            tx.set(request, {
+                from: user.uid,
+                to: toUserId,
+                status: 'pending',
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
         });
         return { success: true };
     } catch (error) {
@@ -7391,110 +7401,160 @@ async function getFriendRequests() {
     }
 }
 
+function friendTaskData(value) {
+    if (typeof value === 'string') {
+        try { value = JSON.parse(value); } catch { return {}; }
+    }
+    return value && typeof value === 'object' ? value : {};
+}
+
+// Only the account owner updates their tasks. Read progress inside the transaction
+// so concurrent tabs cannot award the same task twice.
+function friendTaskChanges(profile, today, fresh) {
+    const first = friendTaskData(profile.firstTasks);
+    const daily = friendTaskData(profile.dailyTasks);
+    const updates = {};
+    if (!first[4]) {
+        updates.firstTasks = {...first, 4:true};
+    } else if (fresh && [1,2,3,4,5].every(i => first[i] === true) &&
+            daily.date === today && Array.isArray(daily.tasks) && !daily.completed?.friends_3 &&
+            daily.tasks.some(t => t.id === 'friends_3' && !t.completed)) {
+        updates.dailyTasks = {...daily, completed:{...daily.completed, friends_3:true},
+            tasks:daily.tasks.map(t => t.id === 'friends_3' ? {...t, completed:true} : t)};
+    }
+    // Existing friendships may already have earned XP with the previous client.
+    if (fresh && (updates.firstTasks || updates.dailyTasks))
+        updates.totalXp = firebase.firestore.FieldValue.increment(10);
+    return updates;
+}
+
 async function acceptFriendRequest(requestId, fromUserId) {
     const user = await getFirebaseUser();
-    if (!user) return { success: false, error: 'Не авторизован' };
+    if (!user || user.uid === fromUserId) return {success:false};
+    const db = firebase.firestore(), fv = firebase.firestore.FieldValue;
+    const request = db.collection('friendRequests').doc(requestId);
+    const self = db.collection('users').doc(user.uid);
+    const sender = db.collection('users').doc(fromUserId);
+    const notice = db.collection('notifications').doc();
     try {
-        // ПРОВЕРЯЕМ, СУЩЕСТВУЕТ ЛИ ЗАЯВКА
-        const requestDoc = await firebase.firestore().collection('friendRequests').doc(requestId).get();
-        if (!requestDoc.exists) {
-            showToast('❌ Заявка уже обработана или удалена');
-            return { success: false, error: 'Заявка не найдена' };
-        }
-        
-        // ПРИНИМАЕМ ЗАЯВКУ
-        await firebase.firestore().collection('friendRequests').doc(requestId).update({ status: 'accepted' });
-        
-        // ДОБАВЛЯЕМ ДРУГА ОБОИМ
-        await firebase.firestore().collection('users').doc(user.uid).update({ 
-            friends: firebase.firestore.FieldValue.arrayUnion(fromUserId) 
+        const name = await db.runTransaction(async tx => {
+            const data = (await tx.get(request)).data();
+            if (data?.status !== 'pending' || data.from !== fromUserId || data.to !== user.uid)
+                return null;
+            const me = (await tx.get(self)).data();
+            const other = (await tx.get(sender)).data();
+            if (!other || !me) throw Error('Profile missing');
+            const fresh = !me.friends?.includes(fromUserId) && !other.friends?.includes(user.uid);
+            const senderTasks = friendTaskData(other.firstTasks);
+            const senderGoal = !senderTasks[4] ? 'first' :
+                [1,2,3,4,5].every(i => senderTasks[i] === true) ? 'daily' : 'none';
+            tx.update(request,{status:'accepted',acceptedAt:fv.serverTimestamp(),newFriend:fresh,senderGoal});
+            tx.update(self,{friends:fv.arrayUnion(fromUserId),
+                ...friendTaskChanges(me,new Date().toISOString().slice(0,10),fresh)});
+            // Legacy requests without a friends array are completed by the sender's listener.
+            if (Array.isArray(other.friends)) tx.update(sender,{friends:fv.arrayUnion(user.uid)});
+            const fromName = me.displayName || 'Пользователь';
+            tx.set(notice,{to:fromUserId,from:user.uid,fromName,type:'friend_accepted',
+                message:fromName+' принял(а) вашу заявку в друзья!',createdAt:fv.serverTimestamp(),read:false});
+            return other.displayName || 'Пользователь';
         });
-        await firebase.firestore().collection('users').doc(fromUserId).update({ 
-            friends: firebase.firestore.FieldValue.arrayUnion(user.uid) 
-        });
-        
-        // ОЧИЩАЕМ УВЕДОМЛЕНИЕ О ЗАЯВКЕ
-        const shownRequests = JSON.parse(localStorage.getItem('shownFriendRequests') || '[]');
-        const updated = shownRequests.filter(id => id !== requestId);
-        localStorage.setItem('shownFriendRequests', JSON.stringify(updated));
-        
-        // ПОЛУЧАЕМ ДАННЫЕ ПОЛЬЗОВАТЕЛЕЙ
-        const currentUserProfile = await getUserProfile(user.uid);
-        const currentUserName = currentUserProfile.success ? currentUserProfile.data.displayName : 'Пользователь';
-        
-        const friendProfile = await getUserProfile(fromUserId);
-        const friendName = friendProfile.success ? friendProfile.data.displayName : 'Пользователь';
-        
-        // ===== УВЕДОМЛЕНИЕ ДЛЯ ТОГО, КТО ПРИНЯЛ ЗАЯВКУ =====
-        const shownFriendNotifications = JSON.parse(localStorage.getItem('shownFriendNotifications') || '[]');
-        if (!shownFriendNotifications.includes(fromUserId)) {
-            showNotification('👥', `У вас новый друг — ${friendName}!`, null);
-            shownFriendNotifications.push(fromUserId);
-            localStorage.setItem('shownFriendNotifications', JSON.stringify(shownFriendNotifications));
-        }
-
-        // ★★★ ПРОВЕРЯЕМ ЕЖЕДНЕВНОЕ ЗАДАНИЕ "ОБЩИТЕЛЬНЫЙ" ★★★
-checkDailyTasksAfterAddFriend();
-        
-        // ★★★ ===== ЗАДАНИЕ 4: НОВЫЕ ЗНАКОМСТВА (ДЛЯ ТОГО, КТО ПРИНЯЛ) ===== ★★★
-        const tasksData = JSON.parse(localStorage.getItem('sportapp_tasks') || '{}');
-        if (!tasksData[4]) {
-            tasksData[4] = true;
-            localStorage.setItem('sportapp_tasks', JSON.stringify(tasksData));
-            
-            // ★★★ ОБНОВЛЯЕМ ГЛОБАЛЬНЫЙ МАССИВ tasks ★★★
-            tasks[4] = true;
-            
-            // ★★★ ОБНОВЛЯЕМ UI ★★★
-            updateTasksUI();
-            
-            showToast('✅ Задание "Новые знакомства" выполнено!');
-            addTaskXp();
-        }
-        
-        // ===== УВЕДОМЛЕНИЕ ДЛЯ ТОГО, КТО ОТПРАВИЛ ЗАЯВКУ =====
-        await firebase.firestore().collection('notifications').add({
-            to: fromUserId,
-            from: user.uid,
-            fromName: currentUserName,
-            type: 'friend_accepted',
-            message: `${currentUserName} принял(а) вашу заявку в друзья!`,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-            read: false
-        });
-        
-        await renderFriendsInProfile();
-        
-        // ПРОВЕРЯЕМ, ВСЕ ЛИ ЗАДАНИЯ ВЫПОЛНЕНЫ
-        if (checkAllTasksCompleted()) {
-            showNotification(
-                '🎉',
-                'Теперь вам доступны ежедневные задания!',
-                null,
-                true,
-                function() {
-                    window.navigateTo('profile');
-                    TabManager.profile('my');
-                    setTimeout(() => {
-                        showDailyTasks();
-                    }, 300);
-                }
-            );
-        }
-        
-        return { success: true };
+        if (!name) return {success:false,error:'Заявка уже обработана'};
+        if (firebase.auth().currentUser?.uid === user.uid)
+            showNotification('👥','У вас новый друг — '+name+'!',null);
+        return {success:true};
     } catch (error) {
-        console.error('Ошибка принятия заявки:', error);
-        
-        if (error.code === 'not-found') {
-            showToast('❌ Заявка уже была обработана');
-            await renderFriendsInProfile();
-            return { success: false, error: 'Заявка не найдена' };
-        }
-        
-        showToast('❌ Ошибка при принятии заявки');
-        return { success: false, error: error.message };
+        console.error('Ошибка принятия заявки:',error);
+        showToast('❌ Не удалось принять заявку');
+        return {success:false,error:error.message};
     }
+}
+
+function listenFriendProgress(uid) {
+    const db = firebase.firestore(), self = db.collection('users').doc(uid);
+    let stopped = false, previous = null;
+    const current = () => !stopped && firebase.auth().currentUser?.uid === uid;
+    const report = e => console.warn('Синхронизация друзей:',e.code || e.message);
+    const profileOff = self.onSnapshot({includeMetadataChanges:true}, snap => {
+        if (!current() || !snap.exists || snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
+        const p = snap.data(), ids = Array.isArray(p.friends) ? p.friends : [];
+        const changed = previous && (ids.length !== previous.length || ids.some(id => !previous.includes(id)));
+        const initial = previous === null;
+        previous = ids;
+        Cache.setProfile(uid,p);
+        if (changed || (initial && activeProfileTab === 'friends')) {
+            renderFriendsInProfile().catch(report);
+            for (const row of document.querySelectorAll('.friend-result-item[data-friend-id]')) {
+                const btn = row.querySelector('button');
+                if (btn && ids.includes(row.dataset.friendId)) {
+                    btn.disabled = true;
+                    btn.textContent = 'В друзьях';
+                }
+            }
+            const actions = document.getElementById('friendProfileActions');
+            if (actions?.dataset.mode === 'invite' && ids.includes(actions.dataset.friendId))
+                renderFriendProfileActions('invite',actions.dataset.friendId,'friends');
+        }
+        const first = friendTaskData(p.firstTasks);
+        const daily = friendTaskData(p.dailyTasks);
+        let refresh = false;
+        if (first[4] && !tasks[4]) {
+            tasks[4] = true;
+            localStorage.setItem(TASKS_STORAGE_KEY,JSON.stringify(tasks));
+            updateTasksUI();
+            if (checkAllTasksCompleted()) showDailyTasks();
+            showToast('✅ Задание «Новые знакомства» выполнено!');
+            refresh = true;
+        }
+        const item = dailyTasksList.find(t => t.id === 'friends_3');
+        if (daily.date === dailyTasksDate && daily.completed?.friends_3 && item && !item.completed) {
+            item.completed = dailyTasksCompleted.friends_3 = true;
+            localStorage.setItem(DAILY_TASKS_KEY,JSON.stringify(daily));
+            renderDailyTasks();
+            addMonthlyPointIfAllDone().catch(report);
+            refreshAutoCarousel();
+            showToast('✅ Задание «Общительный» выполнено!');
+            refresh = true;
+        }
+        if (refresh) loadProfile().catch(report);
+    },report);
+    // Reconcile on the sender's own client even if another tab already read the notification.
+    let firstSync = true;
+    const sentOff = db.collection('friendRequests').where('from','==',uid)
+        .onSnapshot({includeMetadataChanges:true},snap => {
+            if (!current()) return;
+            if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) {
+                firstSync = true;
+                return;
+            }
+            const initial = firstSync;
+            firstSync = false;
+            const entries = initial ? snap.docs : snap.docChanges()
+                .filter(c => c.type !== 'removed').map(c => c.doc);
+            const accepted = entries.map(doc => doc.data()).filter(r =>
+                r.from === uid && r.status === 'accepted' && r.acceptedAt?.toDate);
+            if (!initial && !accepted.length) return;
+            db.runTransaction(async tx => {
+                const p = (await tx.get(self)).data();
+                if (!current() || !p) return;
+                const ids = new Set(Array.isArray(p.friends) ? p.friends : []);
+                const updates = {};
+                if (!Array.isArray(p.friends)) {
+                    for (const r of accepted) {
+                        const other = (await tx.get(db.collection('users').doc(r.to))).data();
+                        if (other?.friends?.includes(uid)) ids.add(r.to);
+                    }
+                    if (ids.size) updates.friends = [...ids];
+                }
+                if (!ids.size || !current()) return;
+                const today = new Date().toISOString().slice(0,10);
+                const goal = friendTaskData(p.firstTasks)[4] ? 'daily' : 'first';
+                const eligible = accepted.some(r => ids.has(r.to) && r.newFriend && r.senderGoal === goal &&
+                    (goal === 'first' || r.acceptedAt.toDate().toISOString().slice(0,10) === today));
+                Object.assign(updates,friendTaskChanges(p,today,eligible));
+                if (Object.keys(updates).length) tx.update(self,updates);
+            }).catch(report);
+        },report);
+    return () => { stopped = true; profileOff(); sentOff(); };
 }
 
 function setupFriendAcceptedListener(user) {
@@ -7507,7 +7567,8 @@ function setupFriendAcceptedListener(user) {
     // ★ Если пользователя нет — слушать нечего
     if (!user) return;
 
-    window._friendAcceptedListener = firebase.firestore()
+    const stopProgress = listenFriendProgress(user.uid);
+    const stopNotices = firebase.firestore()
         .collection('notifications')
         .where('to', '==', user.uid)
         .where('type', '==', 'friend_accepted')
@@ -7526,28 +7587,6 @@ function setupFriendAcceptedListener(user) {
                         null
                     );
 
-                    // ★★★ ===== ЗАДАНИЕ 4: НОВЫЕ ЗНАКОМСТВА (ДЛЯ ОТПРАВИТЕЛЯ) ===== ★★★
-                    const tasksData = JSON.parse(localStorage.getItem('sportapp_tasks') || '{}');
-                    if (!tasksData[4]) {
-                        tasksData[4] = true;
-                        localStorage.setItem('sportapp_tasks', JSON.stringify(tasksData));
-
-                        tasks[4] = true;
-                        updateTasksUI();
-
-                        showToast('✅ Задание "Новые знакомства" выполнено!');
-
-                        try {
-                            const senderProfile = await getUserProfile(user.uid);
-                            if (senderProfile.success) {
-                                const currentXp = senderProfile.data.totalXp || 0;
-                                await updateUserProfile(user.uid, { totalXp: currentXp + 10 });
-                            }
-                        } catch (error) {
-                            console.error('Ошибка начисления XP:', error);
-                        }
-                    }
-
                     await firebase.firestore()
                         .collection('notifications')
                         .doc(change.doc.id)
@@ -7557,6 +7596,7 @@ function setupFriendAcceptedListener(user) {
                 }
             }
         });
+    window._friendAcceptedListener = () => { stopProgress(); stopNotices(); };
 }
 
 async function rejectFriendRequest(requestId) {
@@ -7572,7 +7612,13 @@ async function rejectFriendRequest(requestId) {
             }
         }
         
-        await firebase.firestore().collection('friendRequests').doc(requestId).delete();
+        const deleted = await firebase.firestore().runTransaction(async tx => {
+            const latest = (await tx.get(requestDoc.ref)).data();
+            if (latest?.status !== 'pending' || latest.to !== firebase.auth().currentUser?.uid) return false;
+            tx.delete(requestDoc.ref);
+            return true;
+        });
+        if (!deleted) return {success:false,error:'Заявка уже обработана'};
         
         const shownRequests = JSON.parse(localStorage.getItem('shownFriendRequests') || '[]');
         const updated = shownRequests.filter(id => id !== requestId);
@@ -7618,6 +7664,7 @@ async function getFriendsList() {
 
 // =================== РЕНДЕР ДРУЗЕЙ В ПРОФИЛЕ (ИСПРАВЛЕННЫЙ) ===================
 async function renderFriendsInProfile() {
+    const renderToken = renderFriendsInProfile.latest = {};
     const owner = firebase.auth().currentUser?.uid;
     const searchBtn = document.getElementById('searchFriendBtn') || document.getElementById('searchBtn');
     const searchInput = document.getElementById('searchInput');
@@ -7659,7 +7706,7 @@ async function renderFriendsInProfile() {
                 } else if (u.friendshipStatus === 'friends') {
                     buttonHtml = `<button class="btn btn-secondary btn-sm" disabled style="opacity:0.6;">В друзьях</button>`;
                 }
-                return `<div class="friend-result-item">
+                return `<div class="friend-result-item" data-friend-id="${u.id}">
                     <div class="friend-avatar">${initial}</div>
                     <div class="friend-result-info">
                         <strong>${u.displayName || 'Пользователь'}</strong>
@@ -7682,6 +7729,7 @@ async function renderFriendsInProfile() {
 
     // ★★★ ЗАГРУЖАЕМ ЗАЯВКИ ★★★
     const requests = await getFriendRequests();
+    if (renderFriendsInProfile.latest !== renderToken || owner !== firebase.auth().currentUser?.uid) return;
     if (requests.success && requests.data.length > 0) {
         const shownRequests = JSON.parse(localStorage.getItem('shownFriendRequests') || '[]');
         const newRequests = requests.data.filter(r => !shownRequests.includes(r.id));
@@ -7727,6 +7775,7 @@ async function renderFriendsInProfile() {
     
     // ★★★ ЗАГРУЖАЕМ ДРУЗЕЙ ★★★
     const friends = await getFriendsList();
+    if (renderFriendsInProfile.latest !== renderToken || owner !== firebase.auth().currentUser?.uid) return;
     let friendsHtml = '';
     if (friends.success && friends.data.length > 0) {
         // ★★★ УБИРАЕМ АВТОМАТИЧЕСКОЕ УВЕДОМЛЕНИЕ ПРИ РЕНДЕРЕ ★★★
@@ -7849,7 +7898,6 @@ document.getElementById('friendRequestAcceptBtn')?.addEventListener('click', asy
     const result = await acceptFriendRequest(requestId, userId);
     if (result.success) {
         closeModal('friendRequestProfileModal');
-        await renderFriendsInProfile();
         showToast('✅ Заявка принята!');
     } else {
         showToast('❌ Ошибка при принятии заявки');
@@ -7866,7 +7914,6 @@ document.getElementById('friendRequestRejectBtn')?.addEventListener('click', asy
     const result = await rejectFriendRequest(requestId);
     if (result.success) {
         closeModal('friendRequestProfileModal');
-        await renderFriendsInProfile();
         showToast('❌ Заявка отклонена');
     } else {
         showToast('❌ Ошибка при отклонении заявки');
@@ -7890,8 +7937,7 @@ window.addFriend = async function(userId, btnElement) {
 
 window.acceptFriend = async function(requestId, fromUserId) {
     const result = await acceptFriendRequest(requestId, fromUserId);
-    if (result.success) await renderFriendsInProfile();
-    else console.error('Ошибка принятия:', result.error);
+    if (!result.success) console.error('Ошибка принятия:', result.error);
 };
 
 window.rejectFriend = async function(requestId) {
@@ -11921,21 +11967,13 @@ const tasks = {
 const TASKS_STORAGE_KEY = 'sportapp_tasks';
 
 async function loadTasks() {
-    // Загружаем из Firestore с fallback на localStorage
-    const firestoreTasks = await syncLoadWithFallback('firstTasks', TASKS_STORAGE_KEY, null);
-    
-    if (firestoreTasks) {
-        let parsed = firestoreTasks;
-        if (typeof firestoreTasks === 'string') {
-            try { parsed = JSON.parse(firestoreTasks); } catch (e) {}
-        }
-        for (const key in parsed) {
-            if (tasks.hasOwnProperty(key)) {
-                tasks[key] = parsed[key];
-            }
-        }
-    }
-    
+    const user = firebase.auth().currentUser;
+    if (!user) return;
+    const first = friendTaskData(await syncLoadFromFirestore('firstTasks'));
+    if (firebase.auth().currentUser?.uid !== user.uid) return;
+    for (const key of Object.keys(tasks)) tasks[key] = first[key] === true;
+    localStorage.setItem(TASKS_STORAGE_KEY,JSON.stringify(tasks));
+
     // Логика отображения
     if (checkAllTasksCompleted()) {
         showDailyTasks();
@@ -12001,7 +12039,12 @@ function saveTasks() {
     localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
     
     // 2. В Firestore (асинхронно)
-    syncSaveToFirestore('firstTasks', tasks);
+    const uid = firebase.auth().currentUser?.uid;
+    if (!uid) return;
+    const completed = Object.fromEntries(Object.entries(tasks).filter(([,done]) => done));
+    if (Object.keys(completed).length)
+        firebase.firestore().collection('users').doc(uid).set({firstTasks:completed},{merge:true})
+            .catch(error => console.warn('Задания не сохранены',error));
 }
 
 function toggleTask(taskId) {
@@ -12510,11 +12553,38 @@ function saveDailyTasksToStorage() {
     localStorage.setItem(DAILY_DATE_KEY, dailyTasksDate);
     
     // 2. В Firestore
-    syncSaveToFirestore('dailyTasks', data);
+    const uid = firebase.auth().currentUser?.uid;
+    if (!uid) return;
+    const db = firebase.firestore(), self = db.collection('users').doc(uid);
+    const copy = JSON.parse(JSON.stringify(data));
+    db.runTransaction(async tx => {
+        const previous = friendTaskData((await tx.get(self)).data()?.dailyTasks);
+        if (previous.date > copy.date || firebase.auth().currentUser?.uid !== uid) return;
+        if (previous.date !== copy.date || !previous.tasks?.length) {
+            tx.update(self,{dailyTasks:copy});
+            return;
+        }
+        const completed = {...previous.completed};
+        for (const task of copy.tasks) if (task.completed) completed[task.id] = true;
+        const merged = previous.tasks.map(t => ({...t,completed:!!(t.completed || completed[t.id])}));
+        tx.update(self,{dailyTasks:{...previous,completed,tasks:merged}});
+    }).catch(error => {
+        if (firebase.auth().currentUser?.uid !== uid) return;
+        if (error.code !== 'unavailable' && navigator.onLine) {
+            console.warn('Не удалось сохранить ежедневные задания',error);
+            return;
+        }
+        // Transactions need a connection. Queue offline progress without overwriting other flags.
+        const flags = Object.fromEntries(Object.entries(copy.completed).filter(([,done]) => done));
+        const pending = Object.keys(flags).length ? {completed:flags} : copy;
+        const write = pending === copy ? self.update({dailyTasks:copy}) :
+            self.set({dailyTasks:pending},{merge:true});
+        write.catch(e => console.warn('Не удалось поставить задания в очередь',e));
+    });
 }
 
 async function loadDailyTasksFromStorage() {
-    const data = await syncLoadWithFallback('dailyTasks', DAILY_TASKS_KEY, null);
+    const data = await syncLoadFromFirestore('dailyTasks');
     
     if (data) {
         let parsed = data;
@@ -12537,44 +12607,21 @@ async function loadDailyTasksFromStorage() {
     return false;
 }
 
-// Проверить, нужно ли обновить задания
-function shouldRefreshDailyTasks() {
-    const today = new Date().toISOString().split('T')[0];
-    const savedDate = localStorage.getItem(DAILY_DATE_KEY);
-    
-    if (!savedDate || savedDate !== today) {
-        return true;
-    }
-    
-    // Проверяем, есть ли задания
-    const saved = localStorage.getItem(DAILY_TASKS_KEY);
-    if (!saved) {
-        return true;
-    }
-    
-    try {
-        const data = JSON.parse(saved);
-        return !data.tasks || data.tasks.length === 0;
-    } catch (e) {
-        return true;
-    }
-}
-
 async function initDailyTasks() {
     console.log('🔄 Инициализация ежедневных заданий...');
     
     // ★★★ СНАЧАЛА ЗАГРУЖАЕМ ЗНАЧКИ ИЗ FIRESTORE ★★★
     await loadMonthlyBadgesFromFirestore();
     
-    if (shouldRefreshDailyTasks()) {
-        console.log('📅 Требуется обновление заданий');
+    const loaded = await loadDailyTasksFromStorage();
+    if (!loaded || dailyTasksDate !== new Date().toISOString().slice(0,10) || !dailyTasksList.length) {
         await generateDailyTasks();
     } else {
-        console.log('📂 Загружаем задания из Firestore/localStorage');
-        await loadDailyTasksFromStorage();
+        localStorage.setItem(DAILY_DATE_KEY,dailyTasksDate);
+        localStorage.setItem(DAILY_TASKS_KEY,JSON.stringify({tasks:dailyTasksList,completed:dailyTasksCompleted,date:dailyTasksDate}));
         renderDailyTasks();
     }
-    
+
     if (typeof refreshAutoCarousel === 'function') {
         refreshAutoCarousel();
     }
@@ -13128,24 +13175,6 @@ function checkDailyTasksAfterFriendProfile(friendId) {
 }
 
 // Триггер: добавление друга
-function checkDailyTasksAfterAddFriend() {
-    // ★★★ ЕСЛИ ПЕРВЫЕ ЗАДАНИЯ НЕ ВЫПОЛНЕНЫ — ЕЖЕДНЕВНЫЕ НЕ АКТИВНЫ ★★★
-    if (!checkAllTasksCompleted()) {
-        console.log('⏭️ Первые задания не выполнены, ежедневные не активны');
-        return;
-    }
-    
-    if (!dailyTasksList || dailyTasksList.length === 0) return;
-    
-    dailyTasksList.forEach(function(task) {
-        if (task.completed) return;
-        
-        if (task.id === 'friends_3' || task.name.includes('Новый друг')) {
-            completeDailyTaskIfExists(task.id);
-        }
-    });
-}
-
 // ★★★ ВЫБОР СВОБОДНОГО ЦВЕТА ★★★
 function applyCustomColor() {
     const colorPicker = document.getElementById('customColorPicker');
@@ -18356,6 +18385,8 @@ async function openFriendInviteModal(friendId) {
 function renderFriendProfileActions(mode, friendId, status) {
     const container = document.getElementById('friendProfileActions');
     if (!container) return;
+    container.dataset.mode = mode;
+    container.dataset.friendId = friendId;
 
     container.innerHTML = '';
 
