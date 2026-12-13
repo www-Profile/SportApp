@@ -2,6 +2,28 @@
 const AuthFlow = (() => {
     const auth = firebase.auth();
     auth.languageCode = 'ru';
+    // Store event codes only. No account IDs, addresses, tokens or URLs.
+    function recordSession(event) {
+        try {
+            const key = 'sportapp.sessionEvents';
+            const previous = JSON.parse(localStorage.getItem(key) || '[]');
+            const events = Array.isArray(previous) ? previous.slice(-19) : [];
+            events.push({time: new Date().toISOString(), event});
+            localStorage.setItem(key, JSON.stringify(events));
+        } catch { /* Diagnostics must never block login. */ }
+    }
+    const persistenceReady = auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+        .catch(() => {
+            recordSession('persistence-unavailable');
+            console.warn('Не удалось включить постоянное хранение входа.');
+        });
+    let wasSignedIn = false;
+    auth.onAuthStateChanged(user => {
+        if (!user && wasSignedIn) recordSession('auth-session-ended');
+        else if (!user && !wasSignedIn) recordSession('startup-no-session');
+        else if (user) recordSession('session-active');
+        wasSignedIn = Boolean(user);
+    });
     const root = document.getElementById('authForm');
     const status = document.getElementById('authStatus');
     const back = document.getElementById('authBack');
@@ -410,6 +432,7 @@ const AuthFlow = (() => {
                 handlingLink = false;
                 if (reset) show('reset');
                 else if (auth.currentUser && !auth.currentUser.emailVerified) show('verify');
+                else if (auth.currentUser) await initializeAccount(auth.currentUser);
                 else await linkLogin();
             }
         ],
@@ -508,6 +531,7 @@ const AuthFlow = (() => {
     async function signup() {
         changing = true;
         try {
+            await persistenceReady;
             const { user } = await auth.createUserWithEmailAndPassword(draft.email, draft.signupPassword);
             delete draft.signupPassword;
             localStorage.setItem('sportapp.new.' + user.uid, draft.name.trim());
@@ -546,6 +570,7 @@ const AuthFlow = (() => {
         } catch (error) {
             if (!target || !['auth/user-token-expired', 'auth/invalid-user-token'].includes(error.code))
                 throw error;
+            recordSession('verification-token-invalid');
             pendingLoginEmail = target;
             await auth.signOut();
             draft.email = target;
@@ -589,6 +614,7 @@ const AuthFlow = (() => {
         changing = true;
         explicitLogin = true;
         try {
+            await persistenceReady;
             const result = await auth.signInWithEmailAndPassword(draft.email, draft.loginPassword);
             delete draft.loginPassword;
             await initializeAccount(result.user);
@@ -610,6 +636,7 @@ const AuthFlow = (() => {
         sessionStorage.setItem('sportapp.reset.' + draft.email, String(Date.now()));
     }
     async function leaveVerification() {
+        recordSession('user-left-auth-screen');
         pendingLoginEmail = auth.currentUser?.email || draft.email || '';
         await auth.signOut();
     }
@@ -623,6 +650,7 @@ const AuthFlow = (() => {
     async function linkLogin() {
         handlingLink = false;
         if (auth.currentUser) {
+            recordSession('user-requested-link-login');
             pendingLoginEmail = draft.email || '';
             await auth.signOut();
         } else show('login');
@@ -646,17 +674,16 @@ const AuthFlow = (() => {
                     try {
                         await user.reload();
                         await user.getIdToken(true);
-                    } catch {
-                        pendingLoginEmail = email;
-                        await auth.signOut();
+                    } catch (error) {
+                        // The email code is consumed. Retry loading the account, not the code.
+                        if (auth.currentUser?.uid !== user.uid) return;
+                        recordSession('email-refresh-failed');
+                        show('retry', errorText(error));
                         return;
                     }
-                    if (user.email === email && user.emailVerified) {
-                        await initializeAccount(user);
-                        return;
-                    }
-                    pendingLoginEmail = email;
-                    await auth.signOut();
+                    if (auth.currentUser?.uid !== user.uid) return;
+                    // A link for another account must not terminate the active one.
+                    await initializeAccount(user);
                 } else {
                     draft.email = email;
                     show('login');
@@ -675,6 +702,7 @@ const AuthFlow = (() => {
         show,
         clear,
         persistSignup,
+        recordSession,
         get changing() {
             return changing;
         },

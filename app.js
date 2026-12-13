@@ -6966,9 +6966,10 @@ async function initializeAccount(user) {
         let offline = false;
         try {
             await user.reload();
-            if (user.emailVerified) await user.getIdToken(true);
+            if (user.emailVerified) await user.getIdToken();
         } catch (error) {
             if (error.code !== 'auth/network-request-failed') throw error;
+            AuthFlow.recordSession?.('offline-start');
             if (user.emailVerified) {
                 offline = await FirstRun.restoreOffline(user);
                 if (!offline) throw error;
@@ -9751,33 +9752,11 @@ await updateUserProfile(user.uid, { monthlyBadges: {} });
             localStorage.removeItem('achievement_notified_' + ach.id);
         }
 
-// ★ PREMIUM больше не хранится в localStorage — он в Firestore,
-// и после перезагрузки автоматически подтянется обратно.
-// Сохраняем только локальные тренировки.
-const keysToPreserve = [
-    'myCustomWorkouts'
-];
-
-        // Получаем значения перед очисткой
-        const preservedData = {};
-        keysToPreserve.forEach(key => {
-            const value = localStorage.getItem(key);
-            if (value !== null) {
-                preservedData[key] = value;
-            }
-        });
-
-        // ★★★ 8. ПОЛНОСТЬЮ ОЧИЩАЕМ localStorage ★★★
-        localStorage.clear();
-
-        // ★★★ СБРАСЫВАЕМ СЧЁТЧИК ТРЕНИРОВОК ★★★
-        localStorage.removeItem(WORKOUTS_COUNT_KEY);
-        localStorage.removeItem(PREMIUM_OFFER_SHOWN_KEY);
-
-// ★★★ 9. ВОССТАНАВЛИВАЕМ ТОЛЬКО PREMIUM И ЛОКАЛЬНЫЕ ТРЕНИРОВКИ ★★★
-for (const [key, value] of Object.entries(preservedData)) {
-    localStorage.setItem(key, value);
-}
+        // Reset progress without deleting credentials or the active device identity.
+        const preserve = new Set(['myCustomWorkouts','sportapp.deviceSession.v1','sportapp.sessionEvents']);
+        for (const key of Object.keys(localStorage)) {
+            if (!preserve.has(key) && !key.startsWith('firebase:')) localStorage.removeItem(key);
+        }
 
 // ★★★ ЯВНО УДАЛЯЕМ ПОРЯДКИ СТРАНИЦ ★★★
 localStorage.removeItem('statsLayout');

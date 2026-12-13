@@ -96,6 +96,7 @@
         panel.showModal();
     };
     function dispose() {
+        clearTimeout(active?.checkTimer);
         active?.off?.();
         active=null;
         if(confirm.open) confirm.close();
@@ -108,6 +109,8 @@
     async function signOut(s,remote) {
         if(!current(s)||s.leaving) return;
         s.leaving=true;
+        clearTimeout(s.checkTimer);
+        AuthFlow?.recordSession?.(remote?'remote-revocation':'manual-signout');
         const cleanup=[];
         if(!remote && s.ready) cleanup.push(remove(s,[s.id]));
         const token=typeof FCM!=='undefined' && FCM.token;
@@ -124,9 +127,36 @@
     }
     window.exitDeviceSession=()=>current(active)?signOut(active,false):auth.signOut();
 
+    // Never treat a cached snapshot, failed read or missing profile as revocation.
+    function verifyRemoval(s) {
+        if (!current(s) || s.leaving || !s.ready || s.checkTimer || s.checking) return;
+        s.checkTimer=setTimeout(async()=>{
+            s.checkTimer=null;
+            if (!current(s) || s.leaving || !s.online || s.devices[s.id]) return;
+            s.checking=true;
+            let retry=false;
+            try {
+                const revoked=await db.runTransaction(async tx=>{
+                    const doc=await tx.get(s.ref);
+                    return doc.exists && !doc.data().deviceSessions?.[s.id];
+                });
+                if (revoked && current(s) && !s.leaving && s.online && !s.devices[s.id])
+                    await signOut(s,true);
+            } catch {
+                retry=true;
+                AuthFlow.recordSession?.('session-check-unavailable');
+            } finally {
+                s.checking=false;
+                if (retry && current(s) && s.online && !s.devices[s.id]) verifyRemoval(s);
+            }
+        },s.retryDelay || 1200);
+        s.retryDelay=Math.min((s.retryDelay || 2500)*2,60000);
+    }
+
     // Register once. Heartbeats never recreate a removed session.
     async function heartbeat(s) {
         if(!current(s)||s.leaving||s.writing||!s.online||document.hidden) return;
+        if(s.ready && !s.devices[s.id]) {verifyRemoval(s);return;}
         if(s.ready && Date.now()-timestamp(s.devices[s.id]?.seen)<240000) return;
         s.writing=true;
         try {
@@ -142,7 +172,7 @@
             });
             if(!current(s)) return;
             if(ok) {s.ready=true;remember(s);render(s);}
-            else if(s.ready) signOut(s,true);
+            else if(s.ready && !s.leaving && !s.devices[s.id]) verifyRemoval(s);
         } catch(error) {
             if(current(s)) status('Не удалось обновить список устройств. Проверьте подключение.');
             console.warn('Device session',error.code);
@@ -171,7 +201,12 @@
             const reconnected=!s.online;
             s.online=!snap.metadata.fromCache && snap.exists;
             s.devices=snap.data()?.deviceSessions||{};
-            if(s.online && !s.devices[id] && s.ready) {signOut(s,true);return;}
+            if(s.online && !s.devices[id] && s.ready) {verifyRemoval(s);return;}
+            if(s.devices[id] || !s.online) {
+                clearTimeout(s.checkTimer);
+                s.checkTimer=null;
+                s.retryDelay=0;
+            }
             if(s.devices[id] && s.online && !s.ready) {s.ready=true;remember(s);}
             if(s.online && (reconnected || !s.devices[id])) heartbeat(s);
             status(s.online?'':snap.metadata.fromCache?'Нет связи с сервером':'Ожидание регистрации устройства…');
