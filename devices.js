@@ -45,7 +45,12 @@
             const date=t?new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
             element(info,'div','settings-desc','Активность: '+date);
             if(id!==s.id) {
-                const end=element(row,'button','btn btn-secondary','Выйти');
+                const end=element(row,'button','btn btn-secondary');
+                end.type='button';
+                end.title='Завершить сеанс';
+                end.setAttribute('aria-label','Завершить сеанс на устройстве '+d.name);
+                end.style.cssText='width:36px;height:36px;padding:0;display:grid;place-items:center';
+                element(end,'i','fa-solid fa-trash-can').setAttribute('aria-hidden','true');
                 end.disabled=!s.online || busy;
                 end.onclick=()=>ask([[id,d]]);
             }

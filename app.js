@@ -9595,7 +9595,7 @@ function showConfirmWithPasswordModal(title, message, onConfirm, confirmText = '
             </div>
             <div style="display:flex; gap:0.5rem;">
                 <button class="btn btn-danger" id="confirmYes" style="flex:1;">${confirmText}</button>
-                <button class="btn btn-primary" id="confirmNo" style="flex:1;">Нет</button>
+                <button class="btn btn-primary" id="confirmNo" style="flex:1;">Отмена</button>
             </div>
         </div>
     `;
@@ -9652,7 +9652,7 @@ function showConfirmModal(title, message, onConfirm, confirmText = 'Да') {
             <p class="modal-text">${message}</p>
             <div style="display:flex; gap:0.5rem;">
                 <button class="btn btn-danger" id="confirmYes" style="flex:1;">${confirmText}</button>
-                <button class="btn btn-primary" id="confirmNo" style="flex:1;">Нет</button>
+                <button class="btn btn-primary" id="confirmNo" style="flex:1;">Отмена</button>
             </div>
         </div>
     `;
