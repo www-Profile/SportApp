@@ -939,7 +939,7 @@ function getExerciseForMusclesHint() {
 function updateMusclesHintState() {
     const seen = localStorage.getItem('musclesHintSeen') === 'true';
 
-    document.querySelectorAll('.session-muscles-hint').forEach((btn) => {
+    document.querySelectorAll('.session-muscles-hint:not(.mm-info)').forEach((btn) => {
         btn.classList.toggle('compact', seen);
     });
 }

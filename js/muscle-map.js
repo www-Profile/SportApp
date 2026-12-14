@@ -49,6 +49,31 @@
         pelvis: ['Мышцы таза', 'мышцы таза|мышцы тазового дна|стабилизаторы таза',
             'M256 597 L327 605 L327 685 Q286 674 256 597Z']
     };
+    const femalePaths = {
+        neck: ['M288 176 Q306 207 321 257 Q300 241 287 203Z',
+            'M839 160 Q860 175 870 154 L856 203 L840 209Z'],
+        traps: ['M240 241 Q275 226 285 206 L302 249Z',
+            'M789 246 Q822 231 839 207 L857 197 L875 159 L875 347 L854 372 Q835 343 831 294 Q826 265 789 246Z M770 319 L812 280 Q831 297 837 339 Q794 363 770 319Z'],
+        shoulders: ['M169 355 C149 290 207 235 255 253 Q241 284 219 321 Q187 332 178 358Z',
+            'M723 346 C710 283 758 242 807 253 Q831 271 769 317 Q744 322 723 346Z'],
+        chest: ['M226 327 Q249 275 270 255 L323 263 L323 382 C254 415 218 376 226 327Z'],
+        biceps: ['M220 324 C236 365 204 442 169 458 Q150 427 181 354 Q197 332 220 324Z'],
+        triceps: ['', 'M767 320 Q784 348 776 386 Q765 425 749 449 L743 407 Q731 377 711 410 Q705 340 767 320Z'],
+        forearms: ['M148 432 Q169 468 193 454 C191 513 149 557 123 616 L98 607 Q112 566 119 498 Q125 464 148 432Z',
+            'M707 418 Q717 452 750 453 C741 515 700 556 675 614 L652 607 C677 523 663 487 707 418Z'],
+        abs: ['M278 417 Q305 411 324 414 L324 550 L291 546 Q284 508 278 417Z'],
+        obliques: ['M241 420 L275 417 L287 546 L231 534 Q263 475 241 420Z'],
+        lats: ['', 'M782 354 Q811 369 838 341 L862 381 L828 465 Q793 437 782 354Z'],
+        back: ['', 'M829 467 L875 382 L875 530 L848 529Z'],
+        glutes: ['', 'M874 636 Q850 667 799 688 Q768 691 746 666 Q763 579 813 563 Q857 578 874 600Z'],
+        quads: ['M193 675 Q236 688 268 695 Q316 793 277 853 Q261 877 241 822 Q226 843 210 823 Q180 765 193 675Z'],
+        adductors: ['M270 696 L319 701 Q321 747 301 786 Q289 741 270 696Z'],
+        hamstrings: ['', 'M745 683 Q798 700 872 703 Q870 742 850 785 L826 888 L818 797 L766 858 Q738 765 745 683Z'],
+        calves: ['M265 925 Q282 980 249 1049 L246 984Z M205 919 Q172 970 194 1041 L206 978Z',
+            'M766 895 Q784 915 817 900 Q849 985 808 1030 Q794 1030 785 1006 Q773 1025 747 1017 Q719 979 766 895Z'],
+        hips: ['M233 581 Q270 609 304 687 Q246 673 221 642Z'],
+        pelvis: ['M256 592 L324 599 L324 674 Q281 653 256 592Z']
+    };
     const aliases = new Map([
         ['мышцы ног', ['quads', 'hamstrings', 'calves']],
         ['мышцы спины', ['traps', 'lats', 'back']],
@@ -61,20 +86,29 @@
         return new Set(names.toLowerCase().split(',').flatMap(name => aliases.get(name.trim()) || []));
     }
 
+    // Используем местные календарные даты, в том числе в недели со сменой часового пояса.
+    function startOf(date, unit) {
+        const first = unit === 'month' ? 1 : date.getDate() - (date.getDay() + 6) % 7;
+        return new Date(date.getFullYear(), date.getMonth(), first);
+    }
+    function shift(date, unit, step) {
+        const y = date.getFullYear(), m = date.getMonth();
+        return unit === 'month' ? new Date(y, m + step, 1) : new Date(y, m, date.getDate() + 7 * step);
+    }
     function aggregate(workouts, now = new Date()) {
         const periods = {week: new Map(), month: new Map(), all: new Map()};
-        function start(days) {
-            return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1).getTime();
+        function bucket(unit, date) {
+            const key = startOf(date, unit).getTime();
+            if (!periods[unit].has(key)) periods[unit].set(key, new Map());
+            return periods[unit].get(key);
         }
-        const week = start(7), month = start(30);
         const cache = new Map();
         for (const workout of workouts) {
             if (!workout.date || !Array.isArray(workout.exercises) || workout.category === 'Зарядка') continue;
             const date = workout.date.toMillis?.() ?? new Date(workout.date).getTime();
             if (!Number.isFinite(date) || date > now.getTime()) continue;
-            const buckets = [periods.all];
-            if (date >= month) buckets.push(periods.month);
-            if (date >= week) buckets.push(periods.week);
+            const day = new Date(date);
+            const buckets = [periods.all, bucket('week', day), bucket('month', day)];
             for (const ex of workout.exercises) {
                 if (ex?.completed !== true || !ex.name || ex.category === 'Зарядка') continue;
                 const sets = Number(ex.sets ?? 1);
@@ -102,7 +136,16 @@
 
     const figure = root.querySelector('.mm-figure');
     const svg = figure.querySelector('svg');
-    const scale = root.querySelector('.mm-scale');
+    const image = figure.querySelector('img');
+    const nav = root.querySelector('.mm-nav');
+    const next = nav.querySelector('[data-step="1"]');
+    const title = nav.querySelector('span');
+    const groupsPanel = root.querySelector('.mm-groups');
+    const toggle = root.querySelector('.mm-toggle');
+    const fold = root.querySelector('.mm-fold');
+    const info = root.querySelector('.mm-info');
+    const modal = document.getElementById('muscleMapInfo');
+    const close = modal.querySelector('button');
     const output = root.querySelector('.mm-result');
     const list = root.querySelector('.mm-list');
     const buttons = root.querySelectorAll('[data-period]');
@@ -111,43 +154,79 @@
     const shaded = new Map();
     const palette = ['#ffb6c4', '#ff8796', '#ff6571', '#fa404e', '#dd1736'];
     const color = ratio => palette[Math.ceil(ratio * palette.length) - 1];
-    let account, data, selected;
+    const weekLabel = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short', year:'numeric'});
+    const monthLabel = new Intl.DateTimeFormat('ru-RU', {month:'long', year:'numeric'});
+    let data, selected, model;
+    let scores = new Map();
+    const cursor = {week: null, month: null};
     let period = 'all';
 
-    for (const [id, [label, , front, rear]] of Object.entries(groups)) {
-        const region = document.createElementNS(svg.namespaceURI, 'g');
-        region.dataset.group = id;
-        // На тёмной ткани оставляем видимыми складки и смягчаем края.
-        if (['glutes', 'pelvis', 'hips'].includes(id)) {
-            const gradient = document.createElementNS(svg.namespaceURI, 'radialGradient');
-            gradient.id = 'mm-' + id;
-            gradient.setAttribute('r', '62%');
-            for (const [offset, opacity] of [[0, .92], [.58, .75], [1, .08]]) {
-                const stop = document.createElementNS(svg.namespaceURI, 'stop');
-                stop.setAttribute('offset', offset);
-                stop.setAttribute('stop-opacity', opacity);
-                gradient.append(stop);
+    function setModel(gender) {
+        if (model === gender && image.hasAttribute('src')) return;
+        model = gender;
+        const female = gender === 'female';
+        const width = female ? 1205 : 1206;
+        image.width = width;
+        image.src = female ? 'images/muscle-map-female.webp' : 'images/muscle-map.webp';
+        svg.setAttribute('viewBox', '0 0 ' + width + ' 1305');
+        svg.replaceChildren();
+        regions.clear();
+        shaded.clear();
+        for (const [id, [label, , maleFront, maleRear]] of Object.entries(groups)) {
+            const [front, rear] = female ? femalePaths[id] : [maleFront, maleRear];
+            const region = document.createElementNS(svg.namespaceURI, 'g');
+            region.dataset.group = id;
+            // На тёмной ткани оставляем видимыми складки и смягчаем края.
+            if (['glutes', 'pelvis', 'hips'].includes(id) || (female && id === 'chest')) {
+                region.classList.add('mm-shaded');
+                const gradient = document.createElementNS(svg.namespaceURI, 'radialGradient');
+                gradient.id = 'mm-' + id;
+                gradient.setAttribute('r', '62%');
+                for (const [offset, opacity] of [[0, .92], [.58, .75], [1, .08]]) {
+                    const stop = document.createElementNS(svg.namespaceURI, 'stop');
+                    stop.setAttribute('offset', offset);
+                    stop.setAttribute('stop-opacity', opacity);
+                    gradient.append(stop);
+                }
+                svg.append(gradient);
+                shaded.set(id, gradient);
             }
-            svg.append(gradient);
-            shaded.set(id, gradient);
+            const title = document.createElementNS(svg.namespaceURI, 'title');
+            title.textContent = label;
+            region.append(title);
+            for (const [d, axis] of [[front, female ? 325 : 328], [rear, 877]]) {
+                if (!d) continue;
+                const path = document.createElementNS(svg.namespaceURI, 'path');
+                path.setAttribute('d', d);
+                const other = path.cloneNode();
+                other.setAttribute('transform', 'translate(' + 2 * axis + ' 0) scale(-1 1)');
+                region.append(path, other);
+            }
+            regions.set(id, region);
+            svg.append(region);
         }
-        const title = document.createElementNS(svg.namespaceURI, 'title');
-        title.textContent = label;
-        region.append(title);
-        for (const [d, axis] of [[front, 328], [rear, 877]]) {
-            if (!d) continue;
-            const path = document.createElementNS(svg.namespaceURI, 'path');
-            path.setAttribute('d', d);
-            const other = path.cloneNode();
-            other.setAttribute('transform', 'translate(' + 2 * axis + ' 0) scale(-1 1)');
-            region.append(path, other);
+    }
+
+    function updatePeriod() {
+        nav.hidden = period === 'all';
+        if (nav.hidden) return data.all;
+        const current = startOf(new Date(), period);
+        const start = cursor[period] || current;
+        cursor[period] = start;
+        next.disabled = start >= current;
+        if (period === 'week') {
+            const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+            title.textContent = weekLabel.formatRange
+                ? weekLabel.formatRange(start, end)
+                : weekLabel.format(start) + ' – ' + weekLabel.format(end);
+        } else {
+            const month = monthLabel.format(start);
+            title.textContent = month[0].toUpperCase() + month.slice(1);
         }
-        regions.set(id, region);
-        svg.append(region);
+        return data[period].get(start.getTime()) || new Map();
     }
 
     function showSelection() {
-        const scores = data[period];
         for (const [id, region] of regions) {
             region.classList.toggle('mm-selected', selected === id);
         }
@@ -173,9 +252,9 @@
     function render() {
         for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.period === period));
         if (!data) return;
-        const scores = data[period];
+        scores = updatePeriod();
         const max = Math.max(0, ...scores.values());
-        figure.hidden = scale.hidden = list.parentElement.hidden = false;
+        figure.hidden = groupsPanel.hidden = false;
         list.replaceChildren();
         const order = Object.keys(groups).sort((a,b) => (scores.get(b) || 0) - (scores.get(a) || 0));
         for (const id of order) {
@@ -205,8 +284,17 @@
             render();
             return;
         }
+        const arrow = event.target.closest('[data-step]');
+        if (arrow && data && period !== 'all') {
+            const target = shift(cursor[period], period, Number(arrow.dataset.step));
+            if (target <= startOf(new Date(), period)) {
+                cursor[period] = target;
+                render();
+            }
+            return;
+        }
         const id = event.target.closest('[data-group]')?.dataset.group;
-        if (id && data && data[period].size) {
+        if (id && data && scores.size) {
             selected = id === selected ? null : id;
             showSelection();
         } else if (figure.contains(event.target) && data) {
@@ -214,28 +302,51 @@
             showSelection();
         }
     });
+    function expand(open) {
+        toggle.setAttribute('aria-expanded', String(open));
+        fold.inert = !open;
+    }
+    toggle.addEventListener('click', () => expand(toggle.getAttribute('aria-expanded') !== 'true'));
+    info.addEventListener('click', () => {
+        openModal(modal.id);
+        modal.querySelector('.modal-content').scrollTop = 0;
+        close.focus({preventScroll: true});
+    });
+    function dismiss() {
+        closeModal(modal.id);
+        info.focus({preventScroll: true});
+    }
+    close.addEventListener('click', dismiss);
+    modal.addEventListener('click', e => { if (e.target === modal) dismiss(); });
+    modal.addEventListener('keydown', e => {
+        if (e.key === 'Escape') dismiss();
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            close.focus({preventScroll: true});
+        }
+    });
     function clear(message) {
         data = selected = null;
-        figure.hidden = scale.hidden = list.parentElement.hidden = true;
-        list.parentElement.open = false;
+        figure.hidden = nav.hidden = groupsPanel.hidden = true;
+        expand(false);
+        scores = new Map();
         list.replaceChildren();
         output.textContent = message;
         for (const region of regions.values()) region.setAttribute('fill', 'transparent');
     }
     window.MuscleMap = {
-        prepare(uid) {
-            if (!uid || account !== uid) {
-                account = uid;
-                period = 'all';
-                clear('Загрузка карты…');
-                render();
-            }
+        prepare() {
+            period = 'all';
+            cursor.week = cursor.month = null;
+            clear('Загрузка карты…');
+            render();
         },
-        error() {
-            clear('Не удалось загрузить историю. Откройте статистику ещё раз.');
+        error(message) {
+            clear(message || 'Не удалось загрузить историю. Откройте статистику ещё раз.');
         },
-        update(workouts) {
+        update(workouts, gender) {
             if (!window.getExerciseMuscles) return this.error();
+            setModel(gender);
             data = aggregate(workouts);
             render();
         }

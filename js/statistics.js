@@ -136,8 +136,9 @@ function countsAsWorkout(workout) {
 
 async function loadStats() {
     const user = await getFirebaseUser();
-    window.MuscleMap?.prepare(user?.uid);
+    window.MuscleMap?.prepare();
     if (!user) return;
+    const profile = getUserProfile(user.uid);
     const result = await getUserWorkoutsFromFirestore(user.uid);
     if (firebase.auth().currentUser?.uid !== user.uid) return;
     if (!result.success) {
@@ -150,7 +151,12 @@ async function loadStats() {
 
     // ★★★ ДЛЯ ПОДСЧЁТА УПРАЖНЕНИЙ БЕРЁМ ВСЕ, ВКЛЮЧАЯ ОДИНОЧНЫЕ ★★★
     const allWorkouts = result.data.filter((w) => getWorkoutIcon(w) !== 'charging');
-    window.MuscleMap?.update(allWorkouts);
+    // Остальная статистика доступна, пока загружается профиль для карты.
+    profile.then(result => {
+        if (firebase.auth().currentUser?.uid !== user.uid) return;
+        if (!result.success) return window.MuscleMap?.error('Не удалось загрузить профиль. Откройте статистику ещё раз.');
+        window.MuscleMap?.update(allWorkouts, normalizeGender(result.data.gender));
+    });
 
     // === ОБЩАЯ СТАТИСТИКА ===
     const total = workouts.length;
