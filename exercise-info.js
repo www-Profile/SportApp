@@ -1354,9 +1354,16 @@
             ["Растяжка шеи с сопротивлением","Средний","Растяжка","Мышцы шеи","Верх трапециевидных мышц","",{}]
         ]
     );
+    function findInfo(input) {
+        const name = dailyNames.get(keyOf(input)) || input;
+        return handbook.get(keyOf(name)) || handbook.get(keyOf(findCatalogExercise(name)?.name));
+    }
+    window.getExerciseMuscles = name => {
+        const item = findInfo(name);
+        return item && { primary: item.primary, other: item.other };
+    };
     function describe(ex) {
-        const name = dailyNames.get(keyOf(ex.name)) || ex.name;
-        const item = handbook.get(keyOf(name)) || handbook.get(keyOf(findCatalogExercise(name)?.name));
+        const item = findInfo(ex.name);
         if (!item) {
             const description = String(ex.description || '').trim();
             return {

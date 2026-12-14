@@ -1,0 +1,123 @@
+.muscle-map {
+    --mm-muted: #56657a;
+    --mm-line: var(--light-grey);
+    --mm-panel: var(--light);
+    background: var(--white);
+    color: var(--dark);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+    padding: 12px 14px 4px;
+    font-size: .85rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+.theme-dark-mode .muscle-map {
+    --mm-muted: #aebdd0;
+    --mm-line: var(--border-color);
+    --mm-panel: var(--bg-primary);
+    background: var(--bg-secondary);
+    color: #f1f5f9;
+    box-shadow: var(--shadow-card-dark);
+}
+.muscle-map [hidden] { display: none; }
+.muscle-map button, .muscle-map summary {
+    font: inherit;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    min-height: 40px;
+}
+.mm-period {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 3px;
+    background: var(--mm-panel);
+    border-radius: 12px;
+}
+.mm-period button { color: var(--mm-muted); font-weight: 600; border-radius: 10px; }
+.mm-period [aria-pressed=true] {
+    color: var(--dark);
+    background: white;
+    box-shadow: var(--shadow-card);
+}
+.theme-dark-mode .mm-period [aria-pressed=true] { background: var(--border-color); color: white; }
+.mm-figure {
+    position: relative;
+    isolation: isolate;
+    margin: 10px auto 6px;
+    max-width: 345px;
+    user-select: none;
+}
+.mm-figure img { width: 100%; height: auto; display: block; pointer-events: none; }
+.mm-figure svg {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.mm-figure g { cursor: pointer; mix-blend-mode: multiply; }
+.mm-figure :is([data-group=hips], [data-group=pelvis], [data-group=glutes]) {
+    mix-blend-mode: normal;
+    opacity: .96;
+}
+.mm-selected { stroke: #782536; stroke-width: 5; stroke-linejoin: round; }
+.mm-scale { display: flex; gap: 10px; align-items: center; justify-content: center; font-size: .75rem; color: var(--mm-muted); }
+.mm-scale i {
+    width: 48%;
+    max-width: 184px;
+    height: 7px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, #d6dae0, #ffb6c4 20%, #ff8796 40%, #ff6571 60%, #fa404e 80%, #dd1736);
+}
+.mm-result {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    overflow-wrap: anywhere;
+    align-items: center;
+    column-gap: 8px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    margin: 12px 0 4px;
+    background: var(--mm-panel);
+}
+.mm-result span { font-size: .75rem; color: var(--mm-muted); }
+.mm-result strong { grid-column: 1; font-size: .94rem; }
+.mm-result b { grid-column: 2; grid-row: 1/3; font-size: .93rem; }
+.muscle-map details + details { border-top: 1px solid var(--mm-line); }
+.muscle-map summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    min-height: 44px;
+    list-style: none;
+}
+.muscle-map summary::-webkit-details-marker { display: none; }
+.muscle-map summary::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border: solid var(--mm-muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+.muscle-map details[open] summary::after { transform: rotate(225deg); }
+.muscle-map details p { padding-bottom: 12px; color: var(--mm-muted); }
+.mm-list button {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    width: 100%;
+    padding: 6px 8px;
+    text-align: left;
+    border-radius: 8px;
+}
+.mm-list button::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--swatch); flex-shrink: 0; }
+.mm-list b { margin-left: auto; }
+.mm-list [aria-pressed=true] { background: var(--mm-panel); }
+@media (prefers-reduced-motion: no-preference) {
+    .mm-figure g { transition: fill .25s ease; }
+}

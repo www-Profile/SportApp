@@ -1,5 +1,5 @@
 // Параметры приглашений и коды входа не должны попадать в кеш.
-const CACHE_STATIC = 'sportapp-v34-static';
+const CACHE_STATIC = 'sportapp-v35-static';
 const PRECACHE_URLS = [
     "./",
     "./index.html",
@@ -58,6 +58,9 @@ const PRECACHE_URLS = [
     "./personal-workout-exit.js",
     "./workout-audio.js",
     "./exercise-info.js",
+    "./js/muscle-map.js",
+    "./muscle-map.css",
+    "./images/muscle-map.webp",
     "./push-notifications.js",
     "./challenge-sync.js",
     "./inbox.js",

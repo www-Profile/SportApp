@@ -136,15 +136,21 @@ function countsAsWorkout(workout) {
 
 async function loadStats() {
     const user = await getFirebaseUser();
+    window.MuscleMap?.prepare(user?.uid);
     if (!user) return;
     const result = await getUserWorkoutsFromFirestore(user.uid);
-    if (!result.success) return;
+    if (firebase.auth().currentUser?.uid !== user.uid) return;
+    if (!result.success) {
+        window.MuscleMap?.error();
+        return;
+    }
 
     // ★★★ ИСКЛЮЧАЕМ ЗАРЯДКУ И ОДИНОЧНЫЕ УПРАЖНЕНИЯ (ДЛЯ ТРЕНИРОВОК) ★★★
     const workouts = result.data.filter(countsAsWorkout);
 
     // ★★★ ДЛЯ ПОДСЧЁТА УПРАЖНЕНИЙ БЕРЁМ ВСЕ, ВКЛЮЧАЯ ОДИНОЧНЫЕ ★★★
     const allWorkouts = result.data.filter((w) => getWorkoutIcon(w) !== 'charging');
+    window.MuscleMap?.update(allWorkouts);
 
     // === ОБЩАЯ СТАТИСТИКА ===
     const total = workouts.length;

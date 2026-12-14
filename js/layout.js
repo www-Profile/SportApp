@@ -3,6 +3,7 @@ function getDefaultStatsLayout() {
     return {
         statsSummary: ['minutes', 'workouts', 'exercises'],
         statsBlocksContainer: [
+            'muscle-map',
             'muscles',
             'categories',
             'calendar',
@@ -553,6 +554,7 @@ window.statsEditor = new PageEditor({
     defaultLayout: {
         statsSummary: ['minutes', 'workouts', 'exercises'],
         statsBlocksContainer: [
+            'muscle-map',
             'muscles',
             'categories',
             'calendar',
@@ -802,7 +804,9 @@ async function loadBlocksState() {
         const blocks = document.querySelectorAll('.section-block');
         blocks.forEach((block, index) => {
             const id = block.dataset.blockId || index;
-            if (state[id] === true) {
+            if (id === 'muscle-map' && state[id] === false) {
+                block.classList.remove('open');
+            } else if (state[id] === true) {
                 block.classList.add('open');
             }
         });
