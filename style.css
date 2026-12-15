@@ -8207,6 +8207,29 @@ body.theme-dark-mode #premiumSlideshow {
     #premiumSlideshowStage canvas { display: block; }
 }
 
+#premiumSlideshowStage .level-video-result:not([hidden]) {
+    position: absolute;
+    top: 52%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: grid;
+    justify-items: center;
+    gap: 2cqh;
+    color: #141322;
+    font: 900 min(5.3cqw, 2.8cqh)/1.1 system-ui;
+    letter-spacing: .04em;
+    text-align: center;
+}
+.level-video-result strong {
+    color: #dc143c;
+    font: 1000 min(38cqw, 20cqh)/1 system-ui;
+    letter-spacing: -.05em;
+    padding-right: .05em;
+}
+#premiumSlideshowStage.level-unavailable { background: #fff5f8; }
+#premiumSlideshowStage.level-unavailable :is(video,canvas) { display:none; }
+.level-unavailable .level-video-result::before { content: "НОВЫЙ УРОВЕНЬ"; }
+
 #premiumSlideshowBuy {
     position: absolute;
     z-index: 1;

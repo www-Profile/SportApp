@@ -12,6 +12,7 @@ async function loadProfile() {
     window._userPremium = profile.premium === true;
     const xp = profile.totalXp || 0;
     const currentLevel = getCurrentLevel(xp);
+    preloadNextLevel(xp);
     const progress = getXpProgress(xp);
     const nextLevel = getNextLevel(xp);
 
@@ -69,7 +70,7 @@ async function loadProfile() {
         });
 
         // Показываем уведомление
-        if (currentLevel.id > 1) {
+        if (currentLevel.id > 9) {
             const id = 'new_level_' + currentLevel.id;
             if (!isNotificationSeen(id)) {
                 showNotification(

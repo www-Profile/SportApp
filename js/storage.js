@@ -255,9 +255,16 @@ async function getProfilesBatch(userIds) {
 }
 
 async function updateUserProfile(userId, updates) {
+    const before = Number.isFinite(updates.totalXp) ? Cache.getProfile(userId) : null;
     try {
         await firebase.firestore().collection('users').doc(userId).update(updates);
         Cache.clearProfile(userId); // ← инвалидация
+        if (before) {
+            const level = getCurrentLevel(updates.totalXp);
+            if (level.id > getCurrentLevel(before.totalXp || 0).id) {
+                queueMicrotask(() => onLevelEarned(userId, level));
+            }
+        }
         return { success: true };
     } catch (error) {
         console.error('Ошибка обновления профиля:', error);

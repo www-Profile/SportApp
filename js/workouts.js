@@ -738,6 +738,10 @@ function showFinishPage(exercisesCount, completedCount, seconds, xpEarned) {
 
                     // После программной тренировки возвращаемся к её расписанию
                     // и открываем статистику только что завершённого дня.
+                    if (showPendingLevel()) {
+                        window.navigateTo('workouts');
+                        return;
+                    }
                     if (completedProgramReturn) {
                         openProgramDetail(completedProgramReturn.programId);
                         openProgramWorkoutStats(completedProgramReturn.programId, completedProgramReturn.day);
@@ -747,10 +751,7 @@ function showFinishPage(exercisesCount, completedCount, seconds, xpEarned) {
 
                     // ★★★ ПОКАЗЫВАЕМ PREMIUM ★★★
                     if (showPremium) {
-                        markPremiumOfferShown();
-                        setTimeout(() => {
-                            enqueueModal({ type: 'premium' });
-                        }, 800);
+                        schedulePremiumOffer(800);
                     }
                 } catch (error) {
                     console.error('❌ Ошибка сохранения тренировки:', error);

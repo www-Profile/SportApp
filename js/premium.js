@@ -63,7 +63,11 @@ const premiumBuffer = new Map();
 function preloadPremiumOffer() {
     const next = Number(localStorage.getItem(WORKOUTS_COUNT_KEY) || 0) + 1;
     if (hasPremium() || next % 3 || premiumSlideshowRun) return;
-    for (const path of premiumClips) {
+    preloadClips(premiumClips);
+}
+
+function preloadClips(clips) {
+    for (const path of clips) {
         if (premiumBuffer.has(path)) continue;
         const request = fetch(path, {priority:'low'}).then(response => {
             if (!response.ok) throw Error('Video unavailable');
@@ -77,18 +81,85 @@ function preloadPremiumOffer() {
 }
 
 
-window.openPremiumSlideshow = function () {
-    if (premiumSlideshowRun) return premiumSlideshowRun;
+function levelClips(id) {
+    const base = 'videos/level-' + (id <= 4 ? '1-4' : '5-9');
+    return [base + '.mp4', base + '_loop.mp4'];
+}
 
+function preloadNextLevel(xp) {
+    const next = getNextLevel(xp);
+    if (next && next.id <= 9) preloadClips(levelClips(next.id));
+}
+
+let pendingLevel = null;
+let levelGeneration = 0;
+function schedulePremiumOffer(delay) {
+    const generation = levelGeneration;
+    markPremiumOfferShown();
+    setTimeout(() => {
+        if (generation === levelGeneration && !pendingLevel && !premiumSlideshowRun)
+            enqueueModal({ type: 'premium' });
+    }, delay);
+}
+
+let lastCelebration = '';
+function onLevelEarned(uid, level) {
+    if (uid !== firebase.auth().currentUser?.uid || level.id > 9) return;
+    const key = uid + ':' + level.id;
+    if (lastCelebration === key) return;
+    lastCelebration = key;
+    levelGeneration++;
+    pendingLevel = {uid, level};
+    preloadClips(levelClips(level.id));
+    if (!document.querySelector('#page-finish.page-active,#page-coop-finish.page-active,#page-training-session.page-active')) {
+        showPendingLevel();
+    }
+}
+
+function showPendingLevel() {
+    if (!pendingLevel) return false;
+    const {uid, level} = pendingLevel;
+    if (uid !== firebase.auth().currentUser?.uid) {
+        pendingLevel = null;
+        return false;
+    }
+    if (!premiumSlideshowRun) {
+        pendingLevel = null;
+        playSportVideo(level);
+    }
+    return true;
+}
+
+window.openPremiumSlideshow = function () {
+    return playSportVideo(null);
+};
+
+function playSportVideo(level) {
+    if (premiumSlideshowRun) return premiumSlideshowRun;
+    const clips = level ? levelClips(level.id) : premiumClips;
     premiumSlideshowRun = (async () => {
         const dialog = document.getElementById('premiumSlideshow');
         const stage = document.getElementById('premiumSlideshowStage');
         const buyButton = document.getElementById('premiumSlideshowBuy');
+        const label = level ? 'Новый уровень ' + level.id + ' — ' + level.name : 'Предложение PREMIUM';
+        dialog.setAttribute('aria-label', label);
+        const originalButton = buyButton.innerHTML;
+        const badge = document.createElement('div');
+        badge.className = 'level-video-result';
+        badge.hidden = true;
+        if (level) {
+            buyButton.textContent = 'Продолжить';
+            const number = document.createElement('strong');
+            number.textContent = level.id;
+            const name = document.createElement('span');
+            name.textContent = level.name;
+            badge.append(number, name);
+        }
         const video = document.createElement('video');
         video.muted = true;
         video.playsInline = true;
         video.disablePictureInPicture = true;
-        video.setAttribute('aria-label', 'Преимущества и тарифы SportApp PREMIUM');
+        video.setAttribute('aria-label', label);
         buyButton.disabled = true;
         const urls = [];
         async function source(path) {
@@ -107,7 +178,7 @@ window.openPremiumSlideshow = function () {
             const clip = stage.querySelector('video');
             if (clip?.readyState >= 2 && backdrop.offsetWidth) ctx.drawImage(clip, 0, 0, 54, 96);
         }
-        stage.replaceChildren(backdrop, video, buyButton);
+        stage.replaceChildren(backdrop, video, badge, buyButton);
         const timer = setInterval(paint, 100);
         dialog.oncancel = event => event.preventDefault();
         dialog.showModal();
@@ -117,14 +188,16 @@ window.openPremiumSlideshow = function () {
             let watchdog;
             function resetTimeout() {
                 clearTimeout(watchdog);
-                watchdog = setTimeout(finish, 12000);
+                watchdog = setTimeout(unavailable, 12000);
             }
             function finish() {
                 if (!dialog.open) return;
                 clearTimeout(watchdog);
                 clearInterval(timer);
                 backdrop.remove();
-                premiumBuffer.clear();
+                clips.forEach(path => premiumBuffer.delete(path));
+                badge.remove();
+                buyButton.innerHTML = originalButton;
                 urls.forEach(url => URL.revokeObjectURL(url));
                 buyButton.onclick = dialog.oncancel = null;
                 video.onerror = video.onended = video.ontimeupdate = null;
@@ -137,18 +210,29 @@ window.openPremiumSlideshow = function () {
                     current.remove();
                 }
                 video.remove();
+                stage.classList.remove('level-unavailable');
                 dialog.close();
                 resolve();
             }
             buyButton.onclick = () => {
                 if (!buyButton.disabled) finish();
             };
-            video.onerror = finish;
+            function unavailable() {
+                if (!level) return finish();
+                clearTimeout(watchdog);
+                video.pause();
+                video.hidden = true;
+                stage.classList.add('level-unavailable');
+                badge.hidden = buyButton.disabled = false;
+            }
+            video.onerror = unavailable;
             video.ontimeupdate = () => {
+                if (level && video.currentTime >= (level.id <= 4 ? 2.6 : 5.7)) badge.hidden = false;
                 if (buyButton.disabled && !video.paused) resetTimeout();
             };
             video.onended = () => {
                 clearTimeout(watchdog);
+                if (level) badge.hidden = false;
                 buyButton.disabled = false;
                 if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
                 // Сохраняем последний кадр под петлёй до начала воспроизведения.
@@ -162,23 +246,27 @@ window.openPremiumSlideshow = function () {
                 loop.onerror = () => {
                     if (loop.isConnected) loop.replaceWith(video);
                 };
-                source(premiumClips[1]).then(src => {
+                source(clips[1]).then(src => {
                     if (!video.isConnected) return;
                     loop.src = src;
                     loop.play().catch(() => {});
                 });
             };
             resetTimeout();
-            source(premiumClips[0]).then(src => {
+            source(clips[0]).then(src => {
                 if (!video.isConnected) return;
                 video.src = src;
-                video.play().catch(finish);
+                video.play().catch(unavailable);
             });
         });
 
-        openPremiumModal();
+        if (level) {
+            TabManager.profile('my');
+            window.navigateTo('profile');
+        } else openPremiumModal();
     })().finally(() => {
         premiumSlideshowRun = null;
+        showPendingLevel();
     });
 
     return premiumSlideshowRun;

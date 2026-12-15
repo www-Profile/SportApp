@@ -971,6 +971,11 @@ function goToNextExercise() {
 function startSessionTimer() {
     if (sessionTimerInterval) return;
     preloadPremiumOffer();
+    const sessionUid = firebase.auth().currentUser?.uid;
+    if (sessionUid) getUserProfile(sessionUid).then(result => {
+        if (result.success && sessionUid === firebase.auth().currentUser?.uid)
+            preloadNextLevel(result.data.totalXp || 0);
+    });
     isSessionPaused = false;
     sessionTimerInterval = setInterval(() => {
         if (isSessionPaused) return; // ← не считаем, пока пауза
@@ -1424,6 +1429,11 @@ function finishWorkoutAndShare(completedCount, xpEarned, exercisesCount, seconds
             sessionCategory = '';
             sessionWorkoutIcon = null;
 
+            if (showPendingLevel()) {
+                incrementWorkoutsCount();
+                window.navigateTo('workouts');
+                return;
+            }
             // Переходим в ленту → вкладка «Моя» → открываем модалку поста
             window.navigateTo('feed');
             setTimeout(() => {
@@ -1435,10 +1445,7 @@ function finishWorkoutAndShare(completedCount, xpEarned, exercisesCount, seconds
             incrementWorkoutsCount();
             const showPremium = shouldShowPremiumOffer();
             if (showPremium) {
-                markPremiumOfferShown();
-                setTimeout(() => {
-                    enqueueModal({ type: 'premium' });
-                }, 550);
+                schedulePremiumOffer(550);
             }
         } catch (error) {
             console.error('❌ Ошибка сохранения тренировки:', error);

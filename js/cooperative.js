@@ -1399,6 +1399,14 @@ document.getElementById('coopFinishDoneBtn')?.addEventListener('click', async fu
             sessionListener = null;
         }
 
+        if (showPendingLevel()) {
+            incrementWorkoutsCount();
+            window._openCreatePostAfterSave = false;
+            window.navigateTo('workouts');
+            document.getElementById('bottomNav').style.display = 'block';
+            return;
+        }
+
         // 7. Переход: либо в ленту с открытой модалкой поста (если нажали «Поделиться»),
         //    либо на страницу тренировок (обычное «Закончить»)
         if (window._openCreatePostAfterSave) {
@@ -1422,10 +1430,7 @@ document.getElementById('coopFinishDoneBtn')?.addEventListener('click', async fu
 
         // ★★★ ПОКАЗЫВАЕМ PREMIUM ЧЕРЕЗ НЕКОТОРОЕ ВРЕМЯ ★★★
         if (showPremiumCoop) {
-            markPremiumOfferShown();
-            setTimeout(() => {
-                enqueueModal({ type: 'premium' });
-            }, 800);
+            schedulePremiumOffer(800);
         }
     } catch (error) {
         console.error('❌ [coopFinishDoneBtn] ОШИБКА:', error);
