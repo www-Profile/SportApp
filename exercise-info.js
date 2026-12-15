@@ -14,18 +14,18 @@
     #musclesHintModal img{display:block;width:100%;object-fit:contain;max-height:260px}
     #musclesHintModal .ei-photo img{height:clamp(124px,22vh,180px)}
     #musclesHintModal .ei-count{position:absolute;bottom:9px;right:9px;border:0;border-radius:18px;background:#172031d9;color:white;padding:5px 10px;font:600 12px system-ui}
-    #musclesHintModal details{text-align:left;border-bottom:1px solid #8883}
-    #musclesHintModal summary{display:flex;align-items:center;gap:10px;padding:13px 0;cursor:pointer;list-style:none;color:var(--dark);font-size:14px;font-weight:600}
-    #musclesHintModal summary::-webkit-details-marker{display:none}
-    #musclesHintModal summary i:first-child{color:var(--accent);width:20px;text-align:center;font-size:16px}
-    #musclesHintModal summary i:last-child{margin-left:auto;opacity:.55;font-size:11px;transition:transform .2s}
-    #musclesHintModal details.ei-expanded summary i:last-child{transform:rotate(180deg)}
-    #musclesHintModal details{flex-shrink:0}
-    #musclesHintModal .ei-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s cubic-bezier(.25,.8,.25,1),opacity .2s ease}
-    #musclesHintModal .ei-expanded .ei-fold{grid-template-rows:1fr;opacity:1}
-    #musclesHintModal .ei-fold>div{min-height:0;overflow:hidden}
+    :is(#musclesHintModal,#muscleMapInfo) details{text-align:left;border-bottom:1px solid #8883}
+    :is(#musclesHintModal,#muscleMapInfo) summary{display:flex;align-items:center;gap:10px;padding:13px 0;cursor:pointer;list-style:none;color:var(--dark);font-size:14px;font-weight:600}
+    :is(#musclesHintModal,#muscleMapInfo) summary::-webkit-details-marker{display:none}
+    :is(#musclesHintModal,#muscleMapInfo) summary i:first-child{color:var(--accent);width:20px;text-align:center;font-size:16px}
+    :is(#musclesHintModal,#muscleMapInfo) summary i:last-child{margin-left:auto;opacity:.55;font-size:11px;transition:transform .2s}
+    :is(#musclesHintModal,#muscleMapInfo) details.ei-expanded summary i:last-child{transform:rotate(180deg)}
+    :is(#musclesHintModal,#muscleMapInfo) details{flex-shrink:0}
+    :is(#musclesHintModal,#muscleMapInfo) .ei-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s cubic-bezier(.25,.8,.25,1),opacity .2s ease}
+    :is(#musclesHintModal,#muscleMapInfo) .ei-expanded .ei-fold{grid-template-rows:1fr;opacity:1}
+    :is(#musclesHintModal,#muscleMapInfo) .ei-fold>div{min-height:0;overflow:hidden}
     @media(prefers-reduced-motion:reduce){
-        #musclesHintModal .ei-fold,#musclesHintModal summary i:last-child{transition:none}
+        :is(#musclesHintModal,#muscleMapInfo) .ei-fold,:is(#musclesHintModal,#muscleMapInfo) summary i:last-child{transition:none}
     }
     #musclesHintModal table{width:100%;border-spacing:0;background:#8881;border-radius:12px}
     #musclesHintModal :is(th,td){padding:9px;vertical-align:middle}
@@ -65,9 +65,9 @@
     #musclesHintModal :is(.ei-errors,.ei-progress,.ei-breath,.ei-step span){line-height:1.5}
     #musclesHintModal .ei-step span{padding-top:4px;min-width:0}
     #musclesHintModal td{overflow-wrap:anywhere}
-    body.theme-dark-mode #musclesHintModal :is(summary,.ei-breath strong){color:#f1f5f9}
-    body.theme-dark-mode #musclesHintModal :is(table,.ei-breath,.ei-step span,.ei-progress,.ei-errors){color:#cbd5e1}
-    #musclesHintModal .ei-close{width:100%;margin-top:16px}
+    body.theme-dark-mode :is(#musclesHintModal,#muscleMapInfo) :is(summary,.ei-breath strong){color:#f1f5f9}
+    body.theme-dark-mode #muscleMapInfo .modal-text,body.theme-dark-mode #musclesHintModal :is(table,.ei-breath,.ei-step span,.ei-progress,.ei-errors){color:#cbd5e1}
+    :is(#musclesHintModal,#muscleMapInfo) .ei-close{width:100%;margin-top:16px}
     `;
     document.head.append(style);
     const dailyNames = new Map([
@@ -1379,6 +1379,49 @@
         return {...item,rows:[['Сложность',level],['Тип упражнения',type],
             ['Основные мышцы',primary],['Также работают',other],['Инвентарь',tools]]};
     }
+    window.createMuscleSections = function(card) {
+        const blocks = [];
+        return function section(icon,name) {
+            const block = add(card,'details');
+
+            const summary = add(block,'summary');
+            add(summary,'i','fa-solid fa-'+icon);
+            add(summary,'span','',name);
+            add(summary,'i','fa-solid fa-chevron-down');
+            const fold = add(block,'div','ei-fold');
+            const inner = add(fold,'div');
+            let expanded = false, change = 0;
+            async function expand(next) {
+                if (expanded === next) return;
+                expanded = next;
+                const ticket = ++change;
+                if (next) {
+                    block.open = true;
+                    void fold.offsetHeight;
+                }
+                summary.setAttribute('aria-expanded',String(next));
+                block.classList.toggle('ei-expanded',next);
+                // Keep details open while folding. A second tap can reverse the transition.
+                if (fold.getAnimations) {
+                    await Promise.allSettled(fold.getAnimations().map(a => a.finished));
+                } else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    await new Promise(resolve => setTimeout(resolve,280));
+                }
+                if (ticket !== change || !block.isConnected) return;
+                if (!next) { block.open = false; return; }
+                const rect = block.getBoundingClientRect(), viewport = card.getBoundingClientRect();
+                const delta = Math.min(rect.top - viewport.top - 12,rect.bottom - viewport.bottom + 12);
+                if (delta > 0) card.scrollBy({top:delta,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+            }
+            blocks.push(expand);
+            summary.onclick = event => {
+                event.preventDefault();
+                for (const toggle of blocks) toggle(toggle === expand && !expanded);
+            };
+            return add(inner,'div','modal-text');
+        };
+    };
+
     function add(parent,tag,cls='',text='') {
         const node = document.createElement(tag);
         node.className = cls;
@@ -1440,46 +1483,7 @@
         label.style.whiteSpace = 'normal';
         label.style.overflowWrap = 'anywhere';
         const box = add(card,'div','ei-photo');
-        const blocks = [];
-        function section(icon,name) {
-            const block = add(card,'details');
-
-            const summary = add(block,'summary');
-            add(summary,'i','fa-solid fa-'+icon);
-            add(summary,'span','',name);
-            add(summary,'i','fa-solid fa-chevron-down');
-            const fold = add(block,'div','ei-fold');
-            const inner = add(fold,'div');
-            let expanded = false, change = 0;
-            async function expand(next) {
-                if (expanded === next) return;
-                expanded = next;
-                const ticket = ++change;
-                if (next) {
-                    block.open = true;
-                    void fold.offsetHeight;
-                }
-                summary.setAttribute('aria-expanded',String(next));
-                block.classList.toggle('ei-expanded',next);
-                // Keep details open while folding. A second tap can reverse the transition.
-                if (fold.getAnimations) {
-                    await Promise.allSettled(fold.getAnimations().map(a => a.finished));
-                } else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                    await new Promise(resolve => setTimeout(resolve,280));
-                }
-                if (ticket !== change || !block.isConnected) return;
-                if (!next) { block.open = false; return; }
-                const rect = block.getBoundingClientRect(), viewport = card.getBoundingClientRect();
-                const delta = Math.min(rect.top - viewport.top - 12,rect.bottom - viewport.bottom + 12);
-                if (delta > 0) card.scrollBy({top:delta,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-            }
-            blocks.push(expand);
-            summary.onclick = event => {
-                event.preventDefault();
-                for (const toggle of blocks) toggle(toggle === expand && !expanded);
-            };
-            return add(inner,'div','modal-text');
-        }
+        const section = window.createMuscleSections(card);
         const table = add(section('circle-info','Информация упражнения'),'table');
         for (const [key,value] of info.rows) {
             const tr = add(table,'tr');

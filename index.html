@@ -1258,18 +1258,7 @@
                                         <div class="skeleton skeleton-line skeleton-line-w-40" aria-hidden="true"></div>
                                     </div>
                                 </div>
-                                <section id="mmExamples" class="mm-examples" hidden aria-live="polite">
-                                    <div class="weekly-load-naw">
-                                        <h3 class="weekly-load-naw-title"></h3>
-                                        <span class="exercise-details">Примеры упражнений</span>
-                                    </div>
-                                    <ol class="program-workout-exercise-list"></ol>
-                                </section>
                                 <div class="muscle-modal-text mm-status" role="status" hidden></div>
-                                <button type="button" class="session-muscles-hint mm-info" aria-haspopup="dialog" aria-controls="muscleMapInfo">
-                                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                                    <span class="muscles-hint-text">Как считается нагрузка?</span>
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -3605,14 +3594,21 @@
 
 <div id="muscleMapInfo" class="modal-overlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="muscleMapInfoTitle">
     <div class="modal-content">
-        <h2 class="modal-title" id="muscleMapInfoTitle">Как считается нагрузка?</h2>
+        <h2 class="modal-title" id="muscleMapInfoTitle">Нагрузка на мышцы</h2>
+        <div class="weekly-load-naw">
+            <span class="weekly-load-naw-title"></span>
+            <span class="stat-count"></span>
+        </div>
+        <div class="stat-bar"><div class="stat-fill"></div></div>
+        <p class="modal-text mm-description"></p>
+        <template id="mmCalculation">
         <p class="modal-text">Один повтор или 10 секунд упражнения дают основной группе мышц 1 балл, вспомогательной — 0,5 балла.</p>
         <p class="modal-text">Карта учитывает все подходы в выполненных упражнениях, включая зарядку. В общей статистике тренировок зарядка не учитывается. Вес снарядов и упражнения без данных о мышцах или объёме в расчёт не входят.</p>
         <div class="mm-scale modal-text"><span>Нет</span><i></i><span>Максимум</span></div>
         <p class="modal-text">Серые зоны не набрали баллов. Чем насыщеннее цвет, тем ближе нагрузка к максимуму за выбранный период. По карте нельзя определить степень восстановления мышц.</p>
         <p class="modal-text">Неделя длится с понедельника по воскресенье. Месяц охватывает все дни с первого по последнее число. «Всё время» включает всю историю тренировок.</p>
-        <p class="modal-text">Рядом с каждой группой указаны баллы за выбранный период. Нажмите на название или на мышцу, чтобы выделить её и увидеть примеры упражнений. Повторное нажатие снимает выбор.</p>
-        <button type="button" class="btn btn-primary">Понятно</button>
+        </template>
+        <button type="button" class="btn btn-primary ei-close">Понятно</button>
     </div>
 </div>
 

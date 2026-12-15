@@ -151,14 +151,12 @@
         quads: 'Квадрицепс', adductors: 'Приводящие', hamstrings: 'Задняя часть бедра'
     };
     const rows = new Map();
-    const info = root.querySelector('.mm-info');
     const modal = document.getElementById('muscleMapInfo');
     const close = modal.querySelector('button');
     const output = root.querySelector('.mm-status');
     const loading = root.querySelector('.mm-loading');
-    const examplesPanel = root.querySelector('.mm-examples');
-    const examplesTitle = examplesPanel.querySelector('h3');
-    const examplesList = examplesPanel.querySelector('ol');
+    const card = modal.querySelector('.modal-content');
+    const calculation = modal.querySelector('template');
     const buttons = root.querySelectorAll('[data-period]');
     const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
     const regions = new Map();
@@ -243,7 +241,7 @@
         row.dataset.group = id;
         row.className = 'mm-row ' + (side ? 'mm-right' : 'mm-left');
         if (i < 2 || i > 6) row.classList.add('mm-wide');
-        row.style.gridRow = i + 1;
+        row.style.setProperty('--mm-index', i + 1);
         const name = document.createElement('span');
         name.className = 'stat-name';
         name.textContent = shortNames[id] || groups[id][0];
@@ -256,7 +254,8 @@
         fill.className = 'stat-fill';
         bar.append(fill);
         row.append(name, bar, points);
-        row.setAttribute('aria-controls', 'mmExamples');
+        row.setAttribute('aria-controls', modal.id);
+        row.setAttribute('aria-haspopup', 'dialog');
         chart.append(row);
         rows.set(id, row);
     }));
@@ -272,20 +271,26 @@
         return examples;
     }
 
-    function showSelection() {
-        for (const [id, region] of regions) {
-            region.classList.toggle('mm-selected', selected === id);
-            rows.get(id).setAttribute('aria-pressed', String(id === selected));
-        }
-        output.hidden = !!selected || scores.size > 0;
-        output.textContent = output.hidden ? '' : 'За этот период нет упражнений с данными о нагрузке.';
-        examplesPanel.hidden = !selected;
-        examplesList.replaceChildren();
-        if (!selected) return;
-
-        examplesTitle.textContent = groups[selected][0];
-        const examples = examplesFor(selected);
-        examplesPanel.hidden = examples.length === 0;
+    function showDetails(id) {
+        selected = id;
+        const row = rows.get(id);
+        const value = scores.get(id) || 0;
+        const max = Math.max(0, ...scores.values());
+        card.querySelector('.weekly-load-naw-title').textContent = groups[id][0];
+        card.querySelector('.stat-count').textContent = number.format(value);
+        card.querySelector('.stat-fill').style.width = row.querySelector('.stat-fill').style.width;
+        card.querySelector('.mm-description').textContent = !value
+            ? 'За выбранный период для этой группы мышц нет записанной нагрузки.'
+            : value === max ? 'Эта группа набрала больше всего баллов за выбранный период.'
+            : 'Нагрузка составляет ' + (value / max < .01 ? 'менее 1' : Math.floor(value / max * 100))
+                + '% от максимума за выбранный период (' + number.format(max) + ' '
+                + (Number.isInteger(max) ? declOfNum(max, ['балл', 'балла', 'баллов']) : 'балла') + ').';
+        card.querySelectorAll('details').forEach(el => el.remove());
+        const section = window.createMuscleSections(card);
+        const examples = examplesFor(id);
+        const examplesList = document.createElement('ol');
+        examplesList.className = 'mm-examples program-workout-exercise-list';
+        if (examples.length) section('list-check', 'Примеры упражнений').append(examplesList);
         examples.forEach((name, index) => {
             const item = document.createElement('li');
             item.className = 'program-workout-exercise-row';
@@ -298,6 +303,11 @@
             item.append(position, label);
             examplesList.append(item);
         });
+        section('circle-info', 'Как считается нагрузка?').append(calculation.content.cloneNode(true));
+        card.append(close);
+        openModal(modal.id);
+        card.scrollTop = 0;
+        close.focus({preventScroll: true});
     }
 
     function render() {
@@ -331,7 +341,8 @@
             const unit = Number.isInteger(value) ? declOfNum(value, ['балл', 'балла', 'баллов']) : 'балла';
             row.setAttribute('aria-label', groups[id][0] + ', ' + points + ' ' + unit);
         }
-        showSelection();
+        output.hidden = scores.size > 0;
+        output.textContent = output.hidden ? '' : 'За этот период нет упражнений с данными о нагрузке.';
     }
     image.addEventListener('load', render);
     image.addEventListener('error', render);
@@ -352,36 +363,29 @@
             return;
         }
         const id = event.target.closest('[data-group]')?.dataset.group;
-        if (id && data) {
-            selected = id === selected ? null : id;
-            showSelection();
-        } else if (figure.contains(event.target) && data) {
-            selected = null;
-            showSelection();
-        }
-    });
-    info.addEventListener('click', () => {
-        openModal(modal.id);
-        modal.querySelector('.modal-content').scrollTop = 0;
-        close.focus({preventScroll: true});
+        if (id && data) showDetails(id);
     });
     function dismiss() {
         closeModal(modal.id);
-        info.focus({preventScroll: true});
+        rows.get(selected)?.focus({preventScroll: true});
+        selected = null;
     }
     close.addEventListener('click', dismiss);
     modal.addEventListener('click', e => { if (e.target === modal) dismiss(); });
     modal.addEventListener('keydown', e => {
         if (e.key === 'Escape') dismiss();
         if (e.key === 'Tab') {
-            e.preventDefault();
-            close.focus({preventScroll: true});
+            const first = card.querySelector('summary');
+            if (e.shiftKey ? e.target === first : e.target === close) {
+                e.preventDefault();
+                (e.shiftKey ? close : first).focus();
+            }
         }
     });
     function clear(message) {
-        data = selected = null;
-        chart.hidden = nav.hidden = examplesPanel.hidden = true;
-        examplesList.replaceChildren();
+        if (selected) dismiss();
+        data = null;
+        chart.hidden = nav.hidden = true;
         loading.hidden = Boolean(message);
         output.hidden = !message;
         scores = new Map();
