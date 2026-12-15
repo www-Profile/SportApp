@@ -156,6 +156,9 @@
     const close = modal.querySelector('button');
     const output = root.querySelector('.mm-status');
     const loading = root.querySelector('.mm-loading');
+    const examplesPanel = root.querySelector('.mm-examples');
+    const examplesTitle = examplesPanel.querySelector('h3');
+    const examplesList = examplesPanel.querySelector('ol');
     const buttons = root.querySelectorAll('[data-period]');
     const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
     const regions = new Map();
@@ -246,7 +249,14 @@
         name.textContent = shortNames[id] || groups[id][0];
         const points = document.createElement('b');
         points.className = 'stat-count';
-        row.append(name, points);
+        const bar = document.createElement('span');
+        bar.className = 'stat-bar';
+        bar.setAttribute('aria-hidden', 'true');
+        const fill = document.createElement('span');
+        fill.className = 'stat-fill';
+        bar.append(fill);
+        row.append(name, bar, points);
+        row.setAttribute('aria-controls', 'mmExamples');
         chart.append(row);
         rows.set(id, row);
     }));
@@ -259,7 +269,7 @@
             if (muscles && ids(muscles.primary).has(id)) examples.push(ex.name);
             if (examples.length === 3) break;
         }
-        return examples.map(name => '«' + name + '»').join(', ');
+        return examples;
     }
 
     function showSelection() {
@@ -267,13 +277,27 @@
             region.classList.toggle('mm-selected', selected === id);
             rows.get(id).setAttribute('aria-pressed', String(id === selected));
         }
-        let message = scores.size ? '' : 'За этот период нет упражнений с данными о нагрузке.';
-        if (selected) {
-            const examples = examplesFor(selected);
-            message = groups[selected][0] + (examples ? ' — ' + examples + '.' : '');
-        }
-        output.textContent = message;
-        output.hidden = !message;
+        output.hidden = !!selected || scores.size > 0;
+        output.textContent = output.hidden ? '' : 'За этот период нет упражнений с данными о нагрузке.';
+        examplesPanel.hidden = !selected;
+        examplesList.replaceChildren();
+        if (!selected) return;
+
+        examplesTitle.textContent = groups[selected][0];
+        const examples = examplesFor(selected);
+        examplesPanel.hidden = examples.length === 0;
+        examples.forEach((name, index) => {
+            const item = document.createElement('li');
+            item.className = 'program-workout-exercise-row';
+            const position = document.createElement('span');
+            position.className = 'program-workout-exercise-number';
+            position.textContent = index + 1;
+            const label = document.createElement('span');
+            label.className = 'program-workout-exercise-name';
+            label.textContent = name;
+            item.append(position, label);
+            examplesList.append(item);
+        });
     }
 
     function render() {
@@ -301,7 +325,7 @@
             } else {
                 regions.get(id).setAttribute('fill', fill);
             }
-            row.style.setProperty('--swatch', value ? fill : '#b5c0ce');
+            row.querySelector('.stat-fill').style.width = (value ? value / max * 100 : 0) + '%';
             const points = number.format(value);
             row.lastElementChild.textContent = points;
             const unit = Number.isInteger(value) ? declOfNum(value, ['балл', 'балла', 'баллов']) : 'балла';
@@ -356,11 +380,13 @@
     });
     function clear(message) {
         data = selected = null;
-        chart.hidden = nav.hidden = true;
+        chart.hidden = nav.hidden = examplesPanel.hidden = true;
+        examplesList.replaceChildren();
         loading.hidden = Boolean(message);
         output.hidden = !message;
         scores = new Map();
         for (const row of rows.values()) {
+            row.querySelector('.stat-fill').style.width = '0%';
             row.lastElementChild.textContent = '';
             row.removeAttribute('aria-label');
         }
