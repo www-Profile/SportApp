@@ -129,9 +129,12 @@ document.querySelectorAll('.item-card').forEach((card) => {
 });
 
 // ===================СТАТИСТИКА ===================
+function isMorningWorkout(workout) {
+    return getWorkoutIcon(workout) === 'charging' || workout.category === 'Зарядка';
+}
+
 function countsAsWorkout(workout) {
-    const icon = getWorkoutIcon(workout);
-    return !!icon && icon !== 'charging' && !workout.isSingle;
+    return !!getWorkoutIcon(workout) && !isMorningWorkout(workout) && !workout.isSingle;
 }
 
 async function loadStats() {
@@ -150,12 +153,13 @@ async function loadStats() {
     const workouts = result.data.filter(countsAsWorkout);
 
     // ★★★ ДЛЯ ПОДСЧЁТА УПРАЖНЕНИЙ БЕРЁМ ВСЕ, ВКЛЮЧАЯ ОДИНОЧНЫЕ ★★★
-    const allWorkouts = result.data.filter((w) => getWorkoutIcon(w) !== 'charging');
+    const allWorkouts = result.data.filter((w) => !isMorningWorkout(w));
     // Остальная статистика доступна, пока загружается профиль для карты.
-    profile.then(result => {
+    profile.then(profileResult => {
         if (firebase.auth().currentUser?.uid !== user.uid) return;
-        if (!result.success) return window.MuscleMap?.error('Не удалось загрузить профиль. Откройте статистику ещё раз.');
-        window.MuscleMap?.update(allWorkouts, normalizeGender(result.data.gender));
+        if (!profileResult.success) return window.MuscleMap?.error('Не удалось загрузить профиль. Откройте статистику ещё раз.');
+        // Только карта получает полную историю, включая зарядку.
+        window.MuscleMap?.update(result.data, normalizeGender(profileResult.data.gender));
     });
 
     // === ОБЩАЯ СТАТИСТИКА ===
@@ -310,7 +314,7 @@ async function renderCalendar(month, year) {
             workoutDates = result.data
                 .filter((w) => {
                     const icon = getWorkoutIcon(w);
-                    return icon && icon !== 'charging';
+                    return icon && !isMorningWorkout(w);
                 })
                 .map((w) => new Date(w.date));
         }
@@ -504,7 +508,7 @@ async function loadPremiumStats() {
 
     const workouts = result.data.filter((w) => {
         const icon = getWorkoutIcon(w);
-        return icon && icon !== 'charging';
+        return icon && !isMorningWorkout(w);
     });
 
     const workoutLoads = {};
@@ -602,7 +606,7 @@ function changeWeeklyLoadMonth(delta) {
         if (!result.success) return;
         const workouts = result.data.filter((w) => {
             const icon = getWorkoutIcon(w);
-            return icon && icon !== 'charging';
+            return icon && !isMorningWorkout(w);
         });
 
         const workoutLoads = {};
@@ -726,7 +730,7 @@ async function openDayWorkoutsModal(year, month, day) {
 
         const filteredWorkouts = dayWorkouts.filter((w) => {
             const icon = getWorkoutIcon(w);
-            return icon && icon !== 'charging';
+            return icon && !isMorningWorkout(w);
         });
 
         if (filteredWorkouts.length === 0) {

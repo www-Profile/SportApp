@@ -33,7 +33,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" integrity="sha384-/o6I2CkkWC//PSjvWC/eYN7l3xM3tJm8ZzVkCOfp//W05QcE3mlGskpoHB6XqI+B" crossorigin="anonymous">
 
     <!-- ★ Локальные стили — С ?v= для сброса кэша -->
-    <link rel="stylesheet" href="style.css?v=auth-flow-1">
+    <link rel="stylesheet" href="style.css?v=stats-panel-1">
     <link rel="stylesheet" href="weekly-plan.css">
     <link rel="stylesheet" href="muscle-map.css">
     <link rel="stylesheet" href="inbox.css">
@@ -1229,16 +1229,16 @@
                             <button class="section-drag" touch-action="none" aria-label="Переместить карту"><i class="fa-solid fa-grip-lines"></i></button>
                         </div>
                         <div class="section-body">
-                            <div id="muscleMap" class="muscle-map">
-                                <div class="mm-period" role="group" aria-label="Период нагрузки">
-                                    <button data-period="week" aria-pressed="false">Неделя</button>
-                                    <button data-period="month" aria-pressed="false">Месяц</button>
-                                    <button data-period="all" aria-pressed="true">Всё время</button>
+                            <div id="muscleMap" class="muscle-map calendar-container stats-panel">
+                                <div class="toggle-group mm-period" role="group" aria-label="Период нагрузки">
+                                    <button class="toggle-btn" data-period="week" aria-pressed="false">Неделя</button>
+                                    <button class="toggle-btn" data-period="month" aria-pressed="false">Месяц</button>
+                                    <button class="toggle-btn toggle-btn-active" data-period="all" aria-pressed="true">Всё время</button>
                                 </div>
                                 <div class="calendar-nav mm-nav" hidden>
-                                    <button class="btn-calendar-nav" data-step="-1" aria-label="Предыдущий период"></button>
+                                    <button class="btn-calendar-nav" data-step="-1" aria-label="Предыдущий период"><i class="fa-solid fa-chevron-left"></i></button>
                                     <span class="weekly-load-naw-title" aria-live="polite"></span>
-                                    <button class="btn-calendar-nav" data-step="1" aria-label="Следующий период"></button>
+                                    <button class="btn-calendar-nav" data-step="1" aria-label="Следующий период"><i class="fa-solid fa-chevron-right"></i></button>
                                 </div>
                                 <div class="mm-chart" hidden>
                                     <div class="mm-figure">
@@ -1246,11 +1246,21 @@
                                         <svg viewBox="0 0 1206 1305" aria-hidden="true"></svg>
                                     </div>
                                 </div>
-                                <div class="mm-status" role="status">Загрузка карты…</div>
+                                <div class="stats-banner mm-loading" role="status">
+                                    <div class="stats-banner-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                                            <path d="M5 19v-5M12 19V5M19 19V9"/>
+                                        </svg>
+                                    </div>
+                                    <div class="skeleton-info">
+                                        <span class="stats-banner-title">Загрузка карты…</span>
+                                        <div class="skeleton skeleton-line skeleton-line-w-80" aria-hidden="true"></div>
+                                        <div class="skeleton skeleton-line skeleton-line-w-40" aria-hidden="true"></div>
+                                    </div>
+                                </div>
+                                <div class="muscle-modal-text mm-status" role="status" hidden></div>
                                 <button type="button" class="session-muscles-hint mm-info" aria-haspopup="dialog" aria-controls="muscleMapInfo">
-                                    <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
-                                        <path fill="currentColor" fill-rule="evenodd" d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM8 3a1.1 1.1 0 1 0 0 2.2A1.1 1.1 0 0 0 8 3ZM6 7v1.4h1.1v3H6v1.4h4v-1.4H9V7Z"/>
-                                    </svg>
+                                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
                                     <span class="muscles-hint-text">Как считается нагрузка?</span>
                                 </button>
                             </div>
@@ -3590,8 +3600,8 @@
     <div class="modal-content">
         <h2 class="modal-title" id="muscleMapInfoTitle">Как считается нагрузка?</h2>
         <p class="modal-text">Один повтор или 10 секунд упражнения дают основной группе мышц 1 балл, вспомогательной — 0,5 балла.</p>
-        <p class="modal-text">Учитываются все подходы в упражнениях, отмеченных выполненными. Вес снарядов, зарядка и упражнения без данных о мышцах или объёме в расчёт не входят.</p>
-        <div class="mm-scale"><span>Нет</span><i></i><span>Максимум</span></div>
+        <p class="modal-text">Карта учитывает все подходы в выполненных упражнениях, включая зарядку. В общей статистике тренировок зарядка не учитывается. Вес снарядов и упражнения без данных о мышцах или объёме в расчёт не входят.</p>
+        <div class="mm-scale modal-text"><span>Нет</span><i></i><span>Максимум</span></div>
         <p class="modal-text">Серые зоны не набрали баллов. Чем насыщеннее цвет, тем ближе нагрузка к максимуму за выбранный период. По карте нельзя определить степень восстановления мышц.</p>
         <p class="modal-text">Неделя длится с понедельника по воскресенье. Месяц охватывает все дни с первого по последнее число. «Всё время» включает всю историю тренировок.</p>
         <p class="modal-text">Рядом с каждой группой указаны баллы за выбранный период. Нажмите на название или на мышцу, чтобы выделить её и увидеть примеры упражнений. Повторное нажатие снимает выбор.</p>

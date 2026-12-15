@@ -104,13 +104,13 @@
         }
         const cache = new Map();
         for (const workout of workouts) {
-            if (!workout.date || !Array.isArray(workout.exercises) || workout.category === 'Зарядка') continue;
+            if (!workout.date || !Array.isArray(workout.exercises)) continue;
             const date = workout.date.toMillis?.() ?? new Date(workout.date).getTime();
             if (!Number.isFinite(date) || date > now.getTime()) continue;
             const day = new Date(date);
             const buckets = [periods.all, bucket('week', day), bucket('month', day)];
             for (const ex of workout.exercises) {
-                if (ex?.completed !== true || !ex.name || ex.category === 'Зарядка') continue;
+                if (ex?.completed !== true || !ex.name) continue;
                 const sets = Number(ex.sets ?? 1);
                 const reps = parseFloat(ex.reps);
                 if (!(sets > 0 && reps > 0 && Number.isFinite(sets * reps))) continue;
@@ -155,6 +155,7 @@
     const modal = document.getElementById('muscleMapInfo');
     const close = modal.querySelector('button');
     const output = root.querySelector('.mm-status');
+    const loading = root.querySelector('.mm-loading');
     const buttons = root.querySelectorAll('[data-period]');
     const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
     const regions = new Map();
@@ -169,7 +170,7 @@
     let period = 'all';
 
     function setModel(gender) {
-        if (model === gender && image.hasAttribute('src')) return;
+        if (model === gender && (image.naturalWidth || !image.complete)) return;
         model = gender;
         const female = gender === 'female';
         const width = female ? 1205 : 1206;
@@ -241,16 +242,19 @@
         if (i < 2 || i > 6) row.classList.add('mm-wide');
         row.style.gridRow = i + 1;
         const name = document.createElement('span');
+        name.className = 'stat-name';
         name.textContent = shortNames[id] || groups[id][0];
-        row.append(name, document.createElement('b'));
+        const points = document.createElement('b');
+        points.className = 'stat-count';
+        row.append(name, points);
         chart.append(row);
         rows.set(id, row);
     }));
 
     function examplesFor(id) {
         const examples = [];
-        for (const ex of EXERCISES_CATALOG) {
-            if (ex.category === 'Зарядка' || ex.icon === 'charging') continue;
+        for (const ex of [...MORNING_EXERCISES, ...EXERCISES_CATALOG]) {
+            if (examples.includes(ex.name)) continue;
             const muscles = window.getExerciseMuscles(ex.name);
             if (muscles && ids(muscles.primary).has(id)) examples.push(ex.name);
             if (examples.length === 3) break;
@@ -267,17 +271,25 @@
         if (selected) {
             const examples = examplesFor(selected);
             message = groups[selected][0] + (examples ? ' — ' + examples + '.' : '');
-            if (selected === 'neck') message += ' Упражнения из зарядки не учитываются.';
         }
         output.textContent = message;
         output.hidden = !message;
     }
 
     function render() {
-        for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.period === period));
-        if (!data) return;
+        for (const button of buttons) {
+            const active = button.dataset.period === period;
+            button.classList.toggle('toggle-btn-active', active);
+            button.setAttribute('aria-pressed', String(active));
+        }
+        if (!data || !image.complete) return;
+        if (!image.naturalWidth) {
+            clear('Не удалось загрузить изображение карты. Откройте статистику ещё раз.');
+            return;
+        }
         scores = updatePeriod();
         const max = Math.max(0, ...scores.values());
+        loading.hidden = true;
         chart.hidden = false;
         for (const [id, row] of rows) {
             const value = scores.get(id) || 0;
@@ -297,6 +309,8 @@
         }
         showSelection();
     }
+    image.addEventListener('load', render);
+    image.addEventListener('error', render);
     root.addEventListener('click', event => {
         const button = event.target.closest('[data-period]');
         if (button) {
@@ -343,7 +357,8 @@
     function clear(message) {
         data = selected = null;
         chart.hidden = nav.hidden = true;
-        output.hidden = false;
+        loading.hidden = Boolean(message);
+        output.hidden = !message;
         scores = new Map();
         for (const row of rows.values()) {
             row.lastElementChild.textContent = '';
@@ -356,7 +371,7 @@
         prepare() {
             period = 'all';
             cursor.week = cursor.month = null;
-            clear('Загрузка карты…');
+            clear('');
             render();
         },
         error(message) {

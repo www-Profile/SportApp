@@ -1560,6 +1560,10 @@ body.theme-dark-mode .friend-itemMOD.selected {
 .empty-state {
     text-align: center;
     padding: 0.5rem 1rem 1rem 1rem;
+}
+
+.empty-state,
+.stats-panel {
     background: var(--white);
     border-radius: 12px;
     box-shadow: var(--shadow-card);
@@ -3448,7 +3452,8 @@ body.theme-dark-mode .form-input::placeholder,
 body.theme-dark-mode .search-input::placeholder { color: var(--border-color); }
 
 body.theme-dark-mode .item-card.current-user { border-color: var(--accent); }
-body.theme-dark-mode .empty-state { 
+body.theme-dark-mode .empty-state,
+body.theme-dark-mode .stats-panel {
     background: var(--bg-secondary); 
     box-shadow: var(--shadow-card-dark);
     border: 1.5px solid var(--border-color);
@@ -6498,7 +6503,8 @@ body.theme-dark-mode .history-count {
     box-shadow: var(--shadow-card);
 }
 
-.skeleton-card .skeleton-info {
+.skeleton-card .skeleton-info,
+.stats-banner .skeleton-info {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -6515,6 +6521,7 @@ body.theme-dark-mode .history-count {
 body.theme-dark-mode .skeleton {
     background: var(--bg-secondary);
 }
+body.theme-dark-mode .stats-banner .skeleton { background: var(--border-color); }
 body.theme-dark-mode .skeleton::after {
     background: linear-gradient(
         90deg,
