@@ -271,6 +271,41 @@
         return examples;
     }
 
+    function pointsLabel(value) {
+        const unit = Number.isInteger(value) ? declOfNum(value, ['балл', 'балла', 'баллов']) : 'балла';
+        return number.format(value) + ' ' + unit;
+    }
+
+    function loadSummary(id, value, max) {
+        if (!max) return 'За выбранный период на карте пока нет баллов.';
+        const leaders = [...scores.keys()].filter(key => scores.get(key) === max);
+        if (value === max) return 'За выбранный период эта группа набрала ' + pointsLabel(max)
+            + (leaders.length > 1 ? '. Такой же максимум есть и у других групп.' : '. Это самый высокий результат на карте.');
+        const percent = value / max * 100;
+        const share = percent < 1 ? 'менее 1' : percent > 99 ? 'более 99' : Math.round(percent);
+        const comparison = value ? 'Группа «' + groups[id][0] + '» набрала ' + pointsLabel(value)
+            + ' — ' + share + ' % от этого значения.' : 'У группы «' + groups[id][0] + '» пока нет баллов.';
+        return 'За выбранный период больше всего баллов у группы «' + groups[leaders[0]][0]
+            + '» — ' + pointsLabel(max) + '. ' + comparison;
+    }
+
+    function loadAdvice(value, max) {
+        if (!max) return 'Выберите период с завершёнными тренировками, чтобы сравнить нагрузку на разные группы мышц.';
+        if (!value) return 'Если эта группа входит в ваши цели, посмотрите примеры ниже и выберите подходящее упражнение. Ноль означает, что на карте нет записанной нагрузки на эту группу.';
+        const ranked = [...scores.values()].sort((a, b) => b - a);
+        if (ranked.length === 1) return 'Пока баллы есть только у одной группы. Выберите более длинный период, чтобы увидеть, как распределяется нагрузка.';
+        // Сравниваем только записанный объём, без оценки физической формы.
+        if (ranked.length >= 3 && ranked[ranked.length - 1] >= max * .8)
+            return 'Среди групп с баллами нагрузка распределена довольно равномерно. Если вас устраивает такой баланс, можно сохранить текущий план.';
+        if (value === max && max >= ranked[1] * 1.5)
+            return 'На эту группу приходится заметно больше нагрузки, чем на остальные. Если вы специально делаете на ней акцент, такой результат ожидаем. Для более равномерной работы уделите внимание другим группам в следующей тренировке.';
+        if (value < max * .25)
+            return 'На эту группу пришлось мало нагрузки по сравнению с лидером. Если вы хотите её развивать, постепенно добавляйте упражнения для неё в свой план. Выравнивать баллы всех групп не обязательно.';
+        if (value >= max * .8)
+            return 'Эта группа уже среди самых нагруженных. Если ваша цель — равномерная нагрузка, посмотрите, какие группы получают меньше внимания.';
+        return 'Сравните баллы этой группы за две полные недели. Так проще увидеть, растёт ли объём работы над ней, даже если на первом месте каждый раз разные мышцы.';
+    }
+
     function showDetails(id) {
         selected = id;
         const row = rows.get(id);
@@ -279,14 +314,10 @@
         card.querySelector('.weekly-load-naw-title').textContent = groups[id][0];
         card.querySelector('.stat-count').textContent = number.format(value);
         card.querySelector('.stat-fill').style.width = row.querySelector('.stat-fill').style.width;
-        card.querySelector('.mm-description').textContent = !value
-            ? 'За выбранный период для этой группы мышц нет записанной нагрузки.'
-            : value === max ? 'Эта группа набрала больше всего баллов за выбранный период.'
-            : 'Нагрузка составляет ' + (value / max < .01 ? 'менее 1' : Math.floor(value / max * 100))
-                + '% от максимума за выбранный период (' + number.format(max) + ' '
-                + (Number.isInteger(max) ? declOfNum(max, ['балл', 'балла', 'баллов']) : 'балла') + ').';
+        card.querySelector('.mm-description').textContent = loadSummary(id, value, max);
         card.querySelectorAll('details').forEach(el => el.remove());
         const section = window.createMuscleSections(card);
+        section('lightbulb', 'Совет').textContent = loadAdvice(value, max);
         const examples = examplesFor(id);
         const examplesList = document.createElement('ol');
         examplesList.className = 'mm-examples program-workout-exercise-list';
@@ -338,8 +369,7 @@
             row.querySelector('.stat-fill').style.width = (value ? value / max * 100 : 0) + '%';
             const points = number.format(value);
             row.lastElementChild.textContent = points;
-            const unit = Number.isInteger(value) ? declOfNum(value, ['балл', 'балла', 'баллов']) : 'балла';
-            row.setAttribute('aria-label', groups[id][0] + ', ' + points + ' ' + unit);
+            row.setAttribute('aria-label', groups[id][0] + ', ' + pointsLabel(value));
         }
         output.hidden = scores.size > 0;
         output.textContent = output.hidden ? '' : 'За этот период нет упражнений с данными о нагрузке.';

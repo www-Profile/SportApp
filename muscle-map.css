@@ -81,7 +81,7 @@
     .mm-chart { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; column-gap: 1rem; }
     .mm-chart .mm-figure { grid-area: 1 / 1 / 2 / -1; max-width: 380px; margin-bottom: .5rem; }
     .mm-chart .mm-row {
-        grid-row: auto;
+        grid-row: calc(var(--mm-index) + 1);
         grid-column: auto;
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
