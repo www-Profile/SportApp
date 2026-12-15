@@ -65,79 +65,67 @@ window.openPremiumSlideshow = function () {
         const dialog = document.getElementById('premiumSlideshow');
         const stage = document.getElementById('premiumSlideshowStage');
         const buyButton = document.getElementById('premiumSlideshowBuy');
-        const slideDuration = 3000;
-        const animate = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
-        const introDuration = animate ? 1000 : 0;
-        const slidePrefix = document.body.classList.contains('theme-dark-mode') ? 'D' : 'L';
-
-        const slides = await Promise.all(
-            Array.from({ length: 6 }, async (_, index) => {
-                const slide = new Image();
-                slide.alt = `PREMIUM — ${index + 1} из 6`;
-                slide.src = `images/PREMIUM/${slidePrefix}-${index + 1}.png`;
-                await slide.decode();
-                return slide;
-            })
-        );
-
-        const totalDuration = slides.length * slideDuration;
-        let currentSlide = 0;
-        let startTime;
-
+        const video = document.createElement('video');
+        video.muted = true;
+        video.playsInline = true;
+        video.disablePictureInPicture = true;
+        video.setAttribute('aria-label', 'Преимущества и тарифы SportApp PREMIUM');
         buyButton.disabled = true;
-        buyButton.style.setProperty('--premium-progress', '0%');
-        stage.replaceChildren(slides[0]);
-        dialog.oncancel = (event) => event.preventDefault();
+        stage.replaceChildren(video, buyButton);
+        dialog.oncancel = event => event.preventDefault();
         dialog.showModal();
 
-        await new Promise((resolve) => {
-            function update(timestamp) {
-                startTime ??= timestamp + introDuration;
-
-                const elapsed = Math.min(Math.max(timestamp - startTime, 0), totalDuration);
-                const nextSlide = Math.min(Math.floor(elapsed / slideDuration), slides.length - 1);
-
-                if (nextSlide !== currentSlide) {
-                    const previous = slides[currentSlide];
-                    const next = slides[nextSlide];
-
-                    if (animate) {
-                        previous.className = 'premium-slide-exit';
-                        next.className = 'premium-slide-enter';
-                        previous.addEventListener(
-                            'animationend',
-                            () => {
-                                previous.remove();
-                            },
-                            { once: true }
-                        );
-                        stage.append(next);
-                    } else {
-                        stage.replaceChildren(next);
-                    }
-
-                    currentSlide = nextSlide;
-                }
-
-                buyButton.style.setProperty('--premium-progress', `${(elapsed / totalDuration) * 100}%`);
-
-                if (elapsed < totalDuration) {
-                    requestAnimationFrame(update);
-                } else {
-                    buyButton.disabled = false;
-                }
+        await new Promise(resolve => {
+            // Если видео недоступно, сразу открываем обычное окно тарифов.
+            let watchdog;
+            function resetTimeout() {
+                clearTimeout(watchdog);
+                watchdog = setTimeout(finish, 12000);
             }
-
-            buyButton.onclick = () => {
-                if (buyButton.disabled) return;
-
-                buyButton.onclick = null;
+            function finish() {
+                if (!dialog.open) return;
+                clearTimeout(watchdog);
+                buyButton.onclick = dialog.oncancel = null;
+                video.onerror = video.onended = video.ontimeupdate = null;
+                video.pause();
+                video.removeAttribute('src');
+                video.load();
+                const current = stage.querySelector('video');
+                if (current !== video && current) {
+                    current.pause();
+                    current.remove();
+                }
+                video.remove();
                 dialog.close();
-                stage.replaceChildren();
                 resolve();
+            }
+            buyButton.onclick = () => {
+                if (!buyButton.disabled) finish();
             };
-
-            requestAnimationFrame(update);
+            video.onerror = finish;
+            video.ontimeupdate = () => {
+                if (buyButton.disabled && !video.paused) resetTimeout();
+            };
+            video.onended = () => {
+                clearTimeout(watchdog);
+                buyButton.disabled = false;
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                // Сохраняем последний кадр под петлёй до начала воспроизведения.
+                const loop = document.createElement('video');
+                loop.muted = loop.loop = loop.playsInline = true;
+                loop.setAttribute('aria-hidden', 'true');
+                loop.src = 'videos/premium-loop.mp4';
+                loop.onplaying = () => {
+                    if (video.isConnected) video.replaceWith(loop);
+                };
+                loop.onerror = () => {
+                    if (loop.isConnected) loop.replaceWith(video);
+                };
+                loop.play().catch(() => {});
+            };
+            video.src = 'videos/premium.mp4';
+            resetTimeout();
+            video.play().catch(finish);
         });
 
         openPremiumModal();
