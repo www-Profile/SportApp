@@ -140,14 +140,21 @@
     const nav = root.querySelector('.mm-nav');
     const next = nav.querySelector('[data-step="1"]');
     const title = nav.querySelector('span');
-    const groupsPanel = root.querySelector('.mm-groups');
-    const toggle = root.querySelector('.mm-toggle');
-    const fold = root.querySelector('.mm-fold');
+    const chart = root.querySelector('.mm-chart');
+    // Две постоянные колонки. Баллы меняются, расположение подписей остаётся прежним.
+    const columns = [
+        ['neck', 'chest', 'biceps', 'forearms', 'abs', 'obliques', 'quads', 'hips', 'adductors'],
+        ['traps', 'lats', 'shoulders', 'triceps', 'back', 'pelvis', 'glutes', 'hamstrings', 'calves']
+    ];
+    const shortNames = {
+        obliques: 'Косые', back: 'Поясница', lats: 'Широчайшие', pelvis: 'Таз',
+        quads: 'Квадрицепс', adductors: 'Приводящие', hamstrings: 'Задняя часть бедра'
+    };
+    const rows = new Map();
     const info = root.querySelector('.mm-info');
     const modal = document.getElementById('muscleMapInfo');
     const close = modal.querySelector('button');
-    const output = root.querySelector('.mm-result');
-    const list = root.querySelector('.mm-list');
+    const output = root.querySelector('.mm-status');
     const buttons = root.querySelectorAll('[data-period]');
     const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
     const regions = new Map();
@@ -226,27 +233,44 @@
         return data[period].get(start.getTime()) || new Map();
     }
 
+    columns.forEach((column, side) => column.forEach((id, i) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.dataset.group = id;
+        row.className = 'mm-row ' + (side ? 'mm-right' : 'mm-left');
+        if (i < 2 || i > 6) row.classList.add('mm-wide');
+        row.style.gridRow = i + 1;
+        const name = document.createElement('span');
+        name.textContent = shortNames[id] || groups[id][0];
+        row.append(name, document.createElement('b'));
+        chart.append(row);
+        rows.set(id, row);
+    }));
+
+    function examplesFor(id) {
+        const examples = [];
+        for (const ex of EXERCISES_CATALOG) {
+            if (ex.category === 'Зарядка' || ex.icon === 'charging') continue;
+            const muscles = window.getExerciseMuscles(ex.name);
+            if (muscles && ids(muscles.primary).has(id)) examples.push(ex.name);
+            if (examples.length === 3) break;
+        }
+        return examples.map(name => '«' + name + '»').join(', ');
+    }
+
     function showSelection() {
         for (const [id, region] of regions) {
             region.classList.toggle('mm-selected', selected === id);
+            rows.get(id).setAttribute('aria-pressed', String(id === selected));
         }
-        for (const row of list.children) {
-            row.setAttribute('aria-pressed', String(row.dataset.group === selected));
+        let message = scores.size ? '' : 'За этот период нет упражнений с данными о нагрузке.';
+        if (selected) {
+            const examples = examplesFor(selected);
+            message = groups[selected][0] + (examples ? ' — ' + examples + '.' : '');
+            if (selected === 'neck') message += ' Упражнения из зарядки не учитываются.';
         }
-        if (!scores.size) {
-            output.textContent = 'За этот период нет выполненных упражнений с данными о нагрузке.';
-            return;
-        }
-        const id = selected || list.firstElementChild.dataset.group;
-        const value = scores.get(id) || 0;
-        const caption = document.createElement('span');
-        caption.textContent = selected ? 'Выбранная группа' : 'Наибольшая нагрузка';
-        const label = document.createElement('strong');
-        label.textContent = groups[id][0];
-        const score = document.createElement('b');
-        const unit = Number.isInteger(value) ? declOfNum(value, ['балл', 'балла', 'баллов']) : 'балла';
-        score.textContent = number.format(value) + ' ' + unit;
-        output.replaceChildren(caption, label, score);
+        output.textContent = message;
+        output.hidden = !message;
     }
 
     function render() {
@@ -254,10 +278,8 @@
         if (!data) return;
         scores = updatePeriod();
         const max = Math.max(0, ...scores.values());
-        figure.hidden = groupsPanel.hidden = false;
-        list.replaceChildren();
-        const order = Object.keys(groups).sort((a,b) => (scores.get(b) || 0) - (scores.get(a) || 0));
-        for (const id of order) {
+        chart.hidden = false;
+        for (const [id, row] of rows) {
             const value = scores.get(id) || 0;
             const fill = value ? color(value / max) : 'transparent';
             const gradient = shaded.get(id);
@@ -267,13 +289,11 @@
             } else {
                 regions.get(id).setAttribute('fill', fill);
             }
-            const row = document.createElement('button');
-            row.dataset.group = id;
-            row.style.setProperty('--swatch', value ? fill : '#cbd5e1');
-            const points = document.createElement('b');
-            points.textContent = number.format(value);
-            row.append(groups[id][0], points);
-            list.append(row);
+            row.style.setProperty('--swatch', value ? fill : '#b5c0ce');
+            const points = number.format(value);
+            row.lastElementChild.textContent = points;
+            const unit = Number.isInteger(value) ? declOfNum(value, ['балл', 'балла', 'баллов']) : 'балла';
+            row.setAttribute('aria-label', groups[id][0] + ', ' + points + ' ' + unit);
         }
         showSelection();
     }
@@ -294,7 +314,7 @@
             return;
         }
         const id = event.target.closest('[data-group]')?.dataset.group;
-        if (id && data && scores.size) {
+        if (id && data) {
             selected = id === selected ? null : id;
             showSelection();
         } else if (figure.contains(event.target) && data) {
@@ -302,11 +322,6 @@
             showSelection();
         }
     });
-    function expand(open) {
-        toggle.setAttribute('aria-expanded', String(open));
-        fold.inert = !open;
-    }
-    toggle.addEventListener('click', () => expand(toggle.getAttribute('aria-expanded') !== 'true'));
     info.addEventListener('click', () => {
         openModal(modal.id);
         modal.querySelector('.modal-content').scrollTop = 0;
@@ -327,10 +342,13 @@
     });
     function clear(message) {
         data = selected = null;
-        figure.hidden = nav.hidden = groupsPanel.hidden = true;
-        expand(false);
+        chart.hidden = nav.hidden = true;
+        output.hidden = false;
         scores = new Map();
-        list.replaceChildren();
+        for (const row of rows.values()) {
+            row.lastElementChild.textContent = '';
+            row.removeAttribute('aria-label');
+        }
         output.textContent = message;
         for (const region of regions.values()) region.setAttribute('fill', 'transparent');
     }

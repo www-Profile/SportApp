@@ -1240,23 +1240,19 @@
                                     <span class="weekly-load-naw-title" aria-live="polite"></span>
                                     <button class="btn-calendar-nav" data-step="1" aria-label="Следующий период"></button>
                                 </div>
-                                <div class="mm-figure" hidden>
-                                    <img width="1206" height="1305" alt="Нагрузка на мышцы спереди и сзади">
-                                    <svg viewBox="0 0 1206 1305" aria-hidden="true"></svg>
+                                <div class="mm-chart" hidden>
+                                    <div class="mm-figure">
+                                        <img width="1206" height="1305" alt="Нагрузка на мышцы спереди и сзади">
+                                        <svg viewBox="0 0 1206 1305" aria-hidden="true"></svg>
+                                    </div>
                                 </div>
+                                <div class="mm-status" role="status">Загрузка карты…</div>
                                 <button type="button" class="session-muscles-hint mm-info" aria-haspopup="dialog" aria-controls="muscleMapInfo">
                                     <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
                                         <path fill="currentColor" fill-rule="evenodd" d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM8 3a1.1 1.1 0 1 0 0 2.2A1.1 1.1 0 0 0 8 3ZM6 7v1.4h1.1v3H6v1.4h4v-1.4H9V7Z"/>
                                     </svg>
                                     <span class="muscles-hint-text">Как считается нагрузка?</span>
                                 </button>
-                                <div class="mm-result" aria-live="polite">Загрузка карты…</div>
-                                <div class="mm-groups" hidden>
-                                    <button class="mm-toggle" aria-expanded="false" aria-controls="muscleMapList">Все группы мышц</button>
-                                    <div class="mm-fold" id="muscleMapList" inert>
-                                        <div class="mm-list"></div>
-                                    </div>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -3598,7 +3594,7 @@
         <div class="mm-scale"><span>Нет</span><i></i><span>Максимум</span></div>
         <p class="modal-text">Серые зоны не набрали баллов. Чем насыщеннее цвет, тем ближе нагрузка к максимуму за выбранный период. По карте нельзя определить степень восстановления мышц.</p>
         <p class="modal-text">Неделя длится с понедельника по воскресенье. Месяц охватывает все дни с первого по последнее число. «Всё время» включает всю историю тренировок.</p>
-        <p class="modal-text">Нажмите на мышцу на карте или выберите её в списке, чтобы посмотреть баллы. Повторное нажатие снимает выбор.</p>
+        <p class="modal-text">Рядом с каждой группой указаны баллы за выбранный период. Нажмите на название или на мышцу, чтобы выделить её и увидеть примеры упражнений. Повторное нажатие снимает выбор.</p>
         <button type="button" class="btn btn-primary">Понятно</button>
     </div>
 </div>
