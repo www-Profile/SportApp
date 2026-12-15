@@ -852,74 +852,134 @@ function saveExerciseToSource(index, exercise) {
 
 // =================== МОДАЛКА: УПРАЖНЕНИЯ ПО ГРУППАМ МЫШЦ ===================
 
-// ★★★ КОНФИГУРАЦИЯ ТЕКСТОВ ДЛЯ РАЗНЫХ БЛОКОВ ★★★
-const MUSCLE_MODAL_CONFIG = {
-    muscles: {
-        title: 'Нагрузка по группам мышц',
-        text1: 'Этот блок показывает, сколько упражнений вы выполнили на каждую группу мышц за всё время тренировок.',
-        text2: 'Это помогает понять, какие мышцы вы прорабатываете чаще, а какие - отстают и требуют больше внимания.',
-        text3: 'Если какая-то группа мышц заполнена слабо - добавьте в свою программу больше упражнений на неё. Так вы сделаете тренировки сбалансированными и будете развиваться равномерно.'
-    },
-    categories: {
-        title: 'Тренировки по категориям',
-        text1: 'Этот блок показывает, сколько тренировок вы выполнили по каждой категории за всё время.',
-        text2: 'Это помогает понять, какие типы тренировок вы выбираете чаще, а какие - остаются без внимания.',
-        text3: 'Если какая-то категория заполнена слабо - попробуйте добавить её в свой план. Разнообразие тренировок помогает развиваться гармонично и не застревать на одном месте.'
-    },
-    weeklyLoad: {
-        title: 'Нагрузочный индекс',
-        text1: 'Этот блок показывает, насколько интенсивно вы тренировались каждую неделю месяца.',
-        text2: 'Индекс рассчитывается из количества подходов, повторений и общей длительности тренировок. Чем выше индекс - тем больше нагрузки получил ваш организм.',
-        text3: 'Следите за тем, чтобы нагрузка росла постепенно. Резкие скачки могут привести к перетренированности, а слишком низкий индекс - к застою в прогрессе.'
-    },
-    // ★★★ НОВЫЙ БЛОК: РЕДКОСТЬ ДОСТИЖЕНИЙ ★★★
-    communityAchievements: {
-        title: 'Редкость достижений',
-        text1: 'Этот блок показывает, у какого процента пользователей SportApp есть каждое достижение.',
-        text2: 'Золотая иконка - достижение есть у вас. Серая иконка - вы его ещё не получили. Процент рядом показывает, насколько достижение распространено среди всех пользователей.',
-        text3: 'Чем меньше процент - тем реже встречается достижение. Соберите все пять и станьте одним из немногих, кто прошёл весь путь!'
-    },
-    // ★★★ НОВЫЕ ★★★
-    personalStats: {
-        title: 'Личная статистика',
-        text1: 'Здесь собрана основная статистика по всем вашим тренировкам за всё время.',
-        text2: '«Минут» - суммарное время всех тренировок. «Тренировок» - общее количество завершённых тренировок. «Упражнений» - сколько упражнений вы выполнили суммарно.',
-        text3: 'Данные обновляются автоматически после каждой завершённой тренировки. Зарядка и одиночные упражнения в счётчик тренировок не входят, но упражнения из них учитываются.'
-    },
-
-    worldStats: {
-        title: 'Мировая статистика',
-        text1: 'Здесь собрана статистика всего сообщества SportApp - всех пользователей приложения.',
-        text2: '«Минут» - суммарное время всех тренировок сообщества. «Тренировок» - сколько раз пользователи тренировались. «Упражнений» - общее количество выполненных упражнений.',
-        text3: 'Данные обновляются в реальном времени по мере того, как пользователи завершают тренировки. Это помогает увидеть, насколько активно тренируется сообщество в целом.'
-    }
-};
-
-/**
- * Открыть модалку с описанием блока статистики
- * @param {string} type - тип блока: 'muscles' или 'categories'
- */
+// Подсказки используют данные уже открытой статистики.
 function openMuscleGroupsModal(type = 'muscles') {
-    // ★ Не открываем при редактировании страницы статистики
-    if (window.statsEditor && window.statsEditor.isEditing) return;
+    if (window.statsEditor?.isEditing) return;
+    const modal = document.getElementById('muscleGroupsModal');
+    const card = modal.querySelector('.modal-content');
+    const close = card.querySelector('button');
+    const uid = firebase.auth().currentUser?.uid;
+    const stats = uid && statsInsights?.uid === uid ? statsInsights : null;
+    const pending = 'Данные пока недоступны. Откройте раздел после загрузки статистики.';
+    const number = n => n.toLocaleString('ru-RU', {maximumFractionDigits: 2});
+    const rows = id => Array.from(document.querySelectorAll('#' + id + ' .stat-item'), el => ({
+        name: el.querySelector('.stat-name').textContent,
+        count: Number(el.querySelector('.stat-count').textContent)
+    })).sort((a,b) => b.count - a.count);
 
-    const config = MUSCLE_MODAL_CONFIG[type];
-    if (!config) {
-        console.warn('⚠️ Нет конфига для модалки:', type);
-        return;
+    card.querySelectorAll('details').forEach(el => el.remove());
+    const section = window.createMuscleSections(card);
+    function add(icon, label, content) {
+        const body = section(icon, label);
+        if (typeof content === 'string') {
+            body.textContent = content;
+            return body;
+        }
+        const table = document.createElement('table');
+        for (const [name, value] of content) {
+            const tr = table.insertRow();
+            const th = document.createElement('th');
+            th.scope = 'row';
+            th.textContent = name;
+            tr.append(th);
+            tr.insertCell().textContent = value;
+        }
+        body.append(table);
     }
+    const advice = text => add('lightbulb', 'Персональный совет', text);
+    const panels = {
+        personalStats() {
+            add('circle-info', 'Что означают показатели?', [
+                ['Минуты', 'Суммарное время тренировок без неполной минуты в конце.'],
+                ['Тренировки', 'Завершённые занятия без зарядки и одиночных упражнений.'],
+                ['Упражнения', 'Каждое выполненное упражнение учитывается один раз, независимо от числа подходов.']
+            ]);
+            add('calculator', 'Как ведётся подсчёт?', 'Если Вы сделали три подхода приседаний и два подхода отжиманий за одну тренировку, это одна тренировка и два упражнения. Одиночное упражнение увеличит только счётчик упражнений. Зарядка учитывается на карте мышц отдельно.');
+            add('lightbulb', 'Интересные факты о Ваших тренировках', !stats ? pending : stats.count ? [
+                ['Средняя длительность', number(stats.seconds / 60 / stats.count) + ' мин'],
+                ['Самая длинная тренировка', number(stats.longest / 60) + ' мин'],
+                ['В среднем за занятие', number(stats.done / stats.count) + ' упр.']
+            ] : 'После первой тренировки здесь появятся её длительность и среднее число упражнений за занятие.');
+            return 'Личная статистика';
+        },
+        worldStats() {
+            const world = Cache.getAggregate('globalStats');
+            const total = world?.totalWorkouts;
 
-    const titleEl = document.getElementById('muscleModalTitle');
-    const text1El = document.getElementById('muscleModalText1');
-    const text2El = document.getElementById('muscleModalText2');
-    const text3El = document.getElementById('muscleModalText3');
-
-    if (titleEl) titleEl.textContent = config.title;
-    if (text1El) text1El.textContent = config.text1;
-    if (text2El) text2El.textContent = config.text2;
-    if (text3El) text3El.textContent = config.text3;
-
-    openModal('muscleGroupsModal');
+            add('earth-americas', 'Чьи данные учитываются?', 'Здесь собраны тренировки всех пользователей SportApp, включая Вас. Зарядки и одиночные упражнения исключены. Для каждой тренировки учитываются полные минуты и выполненные упражнения.');
+            const contribution = add('handshake', 'Ваш вклад в сообщество', pending);
+            function showShare(count) {
+                if (!world || count > total) return;
+                const share = total ? count / total * 100 : 0;
+                contribution.textContent = !count ? 'После первой полноценной тренировки здесь появится Ваша доля в общем числе занятий.' :
+                    'На Ваши тренировки приходится ' + (share < .01 ? 'менее 0,01' : number(share)) + ' % всех занятий сообщества. После тренировки общие данные могут обновиться с задержкой.';
+            }
+            if (stats) showShare(stats.worldCount);
+            else if (uid && world) {
+                getUserWorkoutsFromFirestore(uid).then(result => {
+                    if (result.success && contribution.isConnected && firebase.auth().currentUser?.uid === uid)
+                        showShare(countWorldWorkouts(result.data));
+                }).catch(() => { contribution.textContent = pending; });
+            }
+            add('lightbulb', 'Интересные факты', !world ? pending : total ? [
+                ['Если сложить всё время', number(world.totalMinutes / 60) + ' ч'],
+                ['Средняя тренировка', number(world.totalMinutes / total) + ' мин'],
+                ['За одно занятие', number(world.totalExercises / total) + ' упр.']
+            ] : 'Пока нет тренировок для сравнения.');
+            return 'Мировая статистика';
+        },
+        muscles() {
+            const groups = rows('exerciseMuscleStats');
+            const first = groups[0], last = groups.at(-1);
+            advice(!stats ? pending : !first?.count ? 'После первых упражнений можно будет сравнить, каким группам Вы уделяете больше внимания.' :
+                first.count === last.count ? 'На каждую группу приходится поровну упражнений. Сравните их объём на карте мышц — число подходов может отличаться.' :
+                'Для группы «' + last.name + '» записано меньше упражнений, чем для группы «' + first.name + '». Если хотите развивать обе, откройте карту и сравните объём работы за последний месяц.');
+            add('scale-balanced', 'Как распределять нагрузку?', 'Начните с цели. Если Вы делаете акцент на одной группе, разница в количестве упражнений ожидаема. Для общей подготовки проверьте, какие движения встречаются в плане — тяги, жимы и упражнения для ног.');
+            add('calculator', 'Как считается нагрузка?', 'Каждое выполненное упражнение добавляет единицу своей категории. Три подхода одного упражнения дают одну отметку. Полосы показывают частоту относительно самой частой категории. Повторения и время учитываются отдельно на карте мышц.');
+            return 'Нагрузка по группам мышц';
+        },
+        categories() {
+            const list = rows('categoriesStats');
+            const first = list[0];
+            const active = list.filter(x => x.count);
+            const suggestions = list.filter(x => x.count === list.at(-1).count).slice(0,3);
+            advice(!stats ? pending : !active.length ? 'Начните с категории, которая подходит Вашей цели. После первого занятия здесь появится подсказка по Вашему выбору.' :
+                active.length === 1 ? 'Пока Вы выбирали только «' + first.name + '». Если хотите разнообразия, попробуйте добавить в план вторую категорию.' :
+                active[1].count === first.count ? 'У Вас несколько одинаково популярных категорий. Сравните их в календаре и посмотрите, как Вы чередуете занятия.' :
+                'Чаще всего Вы выбираете «' + first.name + '». Если это Ваш приоритет, сохраните его в плане, а для разнообразия попробуйте ещё одно направление.');
+            add('bullseye', 'Какие тренировки стоит попробовать?', !stats || !list.length ? pending :
+                first.count === list.at(-1).count ? 'Для сочетания разных движений попробуйте «Всё тело», для работы над подвижностью — «Гибкость».' :
+                (list.at(-1).count ? 'Реже всего Вы выбирали следующие направления' : 'В статистике пока нет занятий по этим направлениям') + ' — ' + suggestions.map(x => '«' + x.name + '»').join(', ') + '.');
+            add('rotate', 'Зачем чередовать категории?', 'Разные категории помогают сочетать несколько целей. Например, в одну неделю можно включить силовую тренировку, кардио и занятие на гибкость. Одинаковое число занятий в каждой категории не требуется.');
+            return 'Тренировки по категориям';
+        },
+        weeklyLoad() {
+            const weeks = stats?.weeks || [];
+            const [prev, last] = weeks.slice(-2);
+            advice(!stats ? pending : weeks.length < 2 || (!last && !prev) ? 'Для сравнения выберите месяц с двумя завершёнными неделями тренировок.' :
+                last === prev ? 'За две последние завершённые недели на графике индекс одинаковый. Сравните состав тренировок в истории.' :
+                'За последнюю завершённую неделю на графике индекс ' + (last > prev ? 'вырос' : 'снизился') + ' на ' + number(Math.abs(last-prev)) + ' ед. Посмотрите в истории, как изменились число занятий и их длительность.');
+            add('chart-line', 'Как интерпретировать индекс?', 'Индекс отражает объём работы. Один повтор или 10 секунд упражнения дают одну единицу, минута тренировки добавляет ещё 0,5. За 100 % принята неделя с самым высоким индексом на этом графике. Вес снарядов в расчёт не входит.');
+            add('circle-question', 'Почему индекс может снижаться?', 'Возможно, Вы сделали меньше подходов, сократили время занятий или выбрали больший вес и меньше повторений. Текущая неделя ещё продолжается, поэтому для сравнения лучше брать две завершённые недели.');
+            return 'Нагрузочный индекс';
+        },
+        communityAchievements() {
+            const data = uid && Cache.getAggregate('communityAchievements:' + uid);
+            const remaining = ACHIEVEMENTS_CONFIG.filter(a => document.querySelector('#communityAchievementsContainer [data-achievement="' + a.id + '"]') && !data?.myAchievements?.[a.id]);
+            add('calculator', 'Как определяется редкость?', 'Число обладателей достижения делится на число пользователей и умножается на 100. Если награду получили 8 человек из 200, рядом с ней будет 4 %. Процент округляется до целого.');
+            add('rotate', 'Почему редкость меняется?', 'Если к сообществу присоединяются новые пользователи, доля обладателей может уменьшиться. Когда больше людей выполняют условие, она может вырасти. Уже полученная награда от этого не исчезает.');
+            add('trophy', 'Как получить оставшиеся достижения?', !data?.myAchievements ? pending : remaining.length ?
+                remaining.map(a => [a.name, a.description]) : 'Вы получили все достижения из этого раздела!');
+            return 'Редкость достижений';
+        }
+    };
+    if (!Object.hasOwn(panels, type)) return;
+    card.querySelector('.modal-title').textContent = panels[type]();
+    card.append(close);
+    openModal(modal.id);
+    card.scrollTop = 0;
+    modal.tabIndex = -1;
+    modal.focus({preventScroll:true});
 }
 
 // Экспорт в window для вызова из консоли и из HTML

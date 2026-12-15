@@ -137,7 +137,13 @@ function countsAsWorkout(workout) {
     return !!getWorkoutIcon(workout) && !isMorningWorkout(workout) && !workout.isSingle;
 }
 
+function countWorldWorkouts(workouts) {
+    return workouts.filter(w => w.icon && w.icon !== 'charging' && w.isSingle !== true).length;
+}
+
+let statsInsights = null;
 async function loadStats() {
+    statsInsights = null;
     const user = await getFirebaseUser();
     window.MuscleMap?.prepare();
     if (!user) return;
@@ -171,6 +177,12 @@ async function loadStats() {
         return sum + completed;
     }, 0);
 
+    statsInsights = {
+        uid: user.uid, count: total, seconds: totalSeconds,
+        worldCount: countWorldWorkouts(result.data),
+        longest: workouts.reduce((max,w) => Math.max(max, w.durationSeconds || 0), 0),
+        done: workouts.reduce((n,w) => n + (w.exercises || []).filter(e => e.completed === true).length, 0)
+    };
     const totalWorkoutsEl = document.getElementById('totalWorkouts');
     const totalMinutesEl = document.getElementById('totalMinutes');
     const totalExercisesEl = document.getElementById('totalExercises');
@@ -449,6 +461,8 @@ function renderWeeklyLoadChart(weeklyData, weeks) {
     const container = document.getElementById('weeklyLoadChart');
     if (!container) return;
 
+    const today = new Date().setHours(0,0,0,0);
+    if (statsInsights) statsInsights.weeks = weeks.filter(w => w.end < today).map(w => weeklyData[w.key] || 0);
     const values = Object.values(weeklyData).filter((v) => v > 0);
     const maxLoad = Math.max(0, ...values);
     const chartHeight = 180;
