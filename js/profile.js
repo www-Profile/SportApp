@@ -70,7 +70,7 @@ async function loadProfile() {
         });
 
         // Показываем уведомление
-        if (currentLevel.id > 9) {
+        if (currentLevel.id > 14) {
             const id = 'new_level_' + currentLevel.id;
             if (!isNotificationSeen(id)) {
                 showNotification(
