@@ -82,13 +82,13 @@ function preloadClips(clips) {
 
 
 function levelClips(id) {
-    const base = 'videos/level-' + (id <= 4 ? '1-4' : '5-9');
+    const base = 'videos/level-' + (id <= 4 ? '1-4' : id <= 9 ? '5-9' : '10-14');
     return [base + '.mp4', base + '_loop.mp4'];
 }
 
 function preloadNextLevel(xp) {
     const next = getNextLevel(xp);
-    if (next && next.id <= 9) preloadClips(levelClips(next.id));
+    if (next && next.id <= 14) preloadClips(levelClips(next.id));
 }
 
 let pendingLevel = null;
@@ -104,7 +104,7 @@ function schedulePremiumOffer(delay) {
 
 let lastCelebration = '';
 function onLevelEarned(uid, level) {
-    if (uid !== firebase.auth().currentUser?.uid || level.id > 9) return;
+    if (uid !== firebase.auth().currentUser?.uid || level.id > 14) return;
     const key = uid + ':' + level.id;
     if (lastCelebration === key) return;
     lastCelebration = key;
@@ -153,6 +153,13 @@ function playSportVideo(level) {
             number.textContent = level.id;
             const name = document.createElement('span');
             name.textContent = level.name;
+            if (level.id >= 10) {
+                badge.style.top = '51%';
+                badge.style.gap = '0.5cqh';
+                name.style.width = '29cqh';
+                name.style.fontSize = 'min(4.2cqw, 2.1cqh)';
+                name.style.textWrap = 'balance';
+            }
             badge.append(number, name);
         }
         const video = document.createElement('video');
@@ -226,8 +233,15 @@ function playSportVideo(level) {
                 badge.hidden = buyButton.disabled = false;
             }
             video.onerror = unavailable;
+            const revealAt = !level ? Infinity : level.id <= 4 ? 2.6 : level.id <= 9 ? 5.7 : 7.6;
+            function revealFrame(_, frame) {
+                if (!video.isConnected || !badge.hidden) return;
+                if (frame.mediaTime >= revealAt) badge.hidden = false;
+                else video.requestVideoFrameCallback(revealFrame);
+            }
+            if (level && video.requestVideoFrameCallback) video.requestVideoFrameCallback(revealFrame);
             video.ontimeupdate = () => {
-                if (level && video.currentTime >= (level.id <= 4 ? 2.6 : 5.7)) badge.hidden = false;
+                if (video.currentTime >= revealAt) badge.hidden = false;
                 if (buyButton.disabled && !video.paused) resetTimeout();
             };
             video.onended = () => {
