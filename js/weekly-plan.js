@@ -215,8 +215,6 @@
             } else if (rest || list.length)
                 el(b, 'i', '', 'fa-solid fa-' + (rest ? 'moon' : item ? 'dumbbell' : 'triangle-exclamation'));
             else el(b, 'span', '+', 'wp-empty');
-            if (complete || missed)
-                el(b, 'b', complete ? '✓' : '!', 'wp-mark ' + (complete ? 'wp-ok' : 'wp-miss'));
         }
         const i = now;
         if (!rows(i).length) return;
