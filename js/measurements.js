@@ -346,7 +346,18 @@ async function saveMeasurement() {
 window.saveMeasurement = saveMeasurement;
 
 function openBodyProgressInfo() {
+    const card = document.querySelector('#bodyProgressInfoModal .modal-content');
+    card.querySelectorAll('details').forEach(el => el.remove());
+    const section = window.createMuscleSections(card);
+    section('chart-line', 'Как читать график?').textContent =
+        'Каждая линия показывает один параметр за выбранный месяц. Следите за одной линией слева направо. Вес и обхваты измеряются в разных единицах, поэтому пересечение линий само по себе ничего не означает.';
+    section('ruler', 'Как делать замеры?').textContent =
+        'Каждый раз прикладывайте ленту в одном и том же месте. Держите её горизонтально, без перекручивания и сильного натяжения. Для замера бицепса выбирайте одну и ту же руку и одинаковое положение.';
+    section('calendar-days', 'Когда сравнивать результаты?').textContent =
+        'Старайтесь делать замеры в одно и то же время и в похожих условиях. Чтобы увидеть тенденцию за несколько недель, нажмите «Посмотреть данные» и выберите нужный параметр.';
+    card.append(...card.querySelectorAll('button'));
     openModal('bodyProgressInfoModal');
+    card.scrollTop = 0;
 }
 window.openBodyProgressInfo = openBodyProgressInfo;
 

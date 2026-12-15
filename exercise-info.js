@@ -14,25 +14,29 @@
     #musclesHintModal img{display:block;width:100%;object-fit:contain;max-height:260px}
     #musclesHintModal .ei-photo img{height:clamp(124px,22vh,180px)}
     #musclesHintModal .ei-count{position:absolute;bottom:9px;right:9px;border:0;border-radius:18px;background:#172031d9;color:white;padding:5px 10px;font:600 12px system-ui}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) details{text-align:left;border-bottom:1px solid #8883}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) summary{display:flex;align-items:center;gap:10px;padding:13px 0;cursor:pointer;list-style:none;color:var(--dark);font-size:14px;font-weight:600}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) summary::-webkit-details-marker{display:none}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) summary i:first-child{color:var(--accent);width:20px;text-align:center;font-size:16px}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) summary i:last-child{margin-left:auto;opacity:.55;font-size:11px;transition:transform .2s}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) details.ei-expanded summary i:last-child{transform:rotate(180deg)}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) details{flex-shrink:0}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) .ei-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s cubic-bezier(.25,.8,.25,1),opacity .2s ease}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) .ei-expanded .ei-fold{grid-template-rows:1fr;opacity:1}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) .ei-fold>div{min-height:0;overflow:hidden}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) details{text-align:left;border-bottom:1px solid #8883}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) summary{display:flex;align-items:center;gap:10px;padding:13px 0;cursor:pointer;list-style:none;color:var(--dark);font-size:14px;font-weight:600}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) summary::-webkit-details-marker{display:none}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) summary i:first-child{color:var(--accent);width:20px;text-align:center;font-size:16px}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) summary i:last-child{margin-left:auto;opacity:.55;font-size:11px;transition:transform .2s}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) details.ei-expanded summary i:last-child{transform:rotate(180deg)}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) details{flex-shrink:0}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) .ei-fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s cubic-bezier(.25,.8,.25,1),opacity .2s ease}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) .ei-expanded .ei-fold{grid-template-rows:1fr;opacity:1}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) .ei-fold>div{min-height:0;overflow:hidden}
     @media(prefers-reduced-motion:reduce){
-        :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) .ei-fold,:is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) summary i:last-child{transition:none}
+        :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) .ei-fold,:is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) summary i:last-child{transition:none}
     }
-    #muscleGroupsModal :is(summary,th){font-weight:400}
-    #muscleGroupsModal :is(.modal-title,summary span,th,td){white-space:normal;overflow-wrap:anywhere;min-width:0}
-    #muscleGroupsModal .modal-text{line-height:1.5;text-align:left}
-    :is(#musclesHintModal,#muscleGroupsModal) table{width:100%;border-spacing:0;background:#8881;border-radius:12px}
-    :is(#musclesHintModal,#muscleGroupsModal) :is(th,td){padding:9px;vertical-align:middle}
-    :is(#musclesHintModal,#muscleGroupsModal) th{font-weight:400;width:43%}
+    :is(#muscleGroupsModal,#bodyProgressInfoModal) :is(summary,th){font-weight:400}
+    :is(#muscleGroupsModal,#bodyProgressInfoModal) :is(.modal-title,summary span,th,td){white-space:normal;overflow-wrap:anywhere;min-width:0}
+    :is(#muscleGroupsModal,#bodyProgressInfoModal) .modal-text{line-height:1.5;text-align:left}
+    :is(#musclesHintModal,#muscleGroupsModal,#bodyProgressInfoModal) table{width:100%;border-spacing:0;background:#8881;border-radius:12px}
+    :is(#musclesHintModal,#muscleGroupsModal,#bodyProgressInfoModal) :is(th,td){padding:9px;vertical-align:middle}
+    #muscleGroupsModal table{--stats-line:var(--light-grey);border:1.5px solid var(--stats-line);border-collapse:separate;overflow:hidden}
+    body.theme-dark-mode #muscleGroupsModal table{--stats-line:var(--border-color)}
+    #muscleGroupsModal tr+tr > *{border-top:1px solid var(--stats-line)}
+    #muscleGroupsModal td{border-left:1px solid var(--stats-line)}
+    :is(#musclesHintModal,#muscleGroupsModal,#bodyProgressInfoModal) th{font-weight:400;width:43%}
     #musclesHintModal td{text-align:right;font-weight:600}
     #musclesHintModal tr+tr>*{border-top:1px solid #8883}
     #musclesHintModal .ei-step {
@@ -68,9 +72,9 @@
     #musclesHintModal :is(.ei-errors,.ei-progress,.ei-breath,.ei-step span){line-height:1.5}
     #musclesHintModal .ei-step span{padding-top:4px;min-width:0}
     #musclesHintModal td{overflow-wrap:anywhere}
-    body.theme-dark-mode :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) :is(summary,.ei-breath strong){color:#f1f5f9}
-    body.theme-dark-mode :is(#muscleMapInfo,#muscleGroupsModal) .modal-text,body.theme-dark-mode #musclesHintModal :is(table,.ei-breath,.ei-step span,.ei-progress,.ei-errors){color:#cbd5e1}
-    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal) .ei-close{width:100%;margin-top:16px}
+    body.theme-dark-mode :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) :is(summary,.ei-breath strong){color:#f1f5f9}
+    body.theme-dark-mode :is(#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) .modal-text,body.theme-dark-mode #musclesHintModal :is(table,.ei-breath,.ei-step span,.ei-progress,.ei-errors){color:#cbd5e1}
+    :is(#musclesHintModal,#muscleMapInfo,#muscleGroupsModal,#bodyProgressInfoModal) .ei-close{width:100%;margin-top:16px}
     `;
     document.head.append(style);
     const dailyNames = new Map([

@@ -2521,22 +2521,9 @@
 </div>
 
 <!-- МОДАЛКА: О БЛОКЕ ПРОГРЕСС ТЕЛА -->
-<div id="bodyProgressInfoModal" class="modal-overlay" style="display:none;">
+<div id="bodyProgressInfoModal" role="dialog" aria-modal="true" aria-labelledby="bodyProgressInfoTitle" class="modal-overlay" style="display:none;">
     <div class="modal-content" style="max-width: 420px;">
-        <div class="modal-title">Прогресс тела</div>
-
-        <p class="modal-text">
-            Этот блок показывает, как меняются ваши параметры тела по месяцам.
-        </p>
-
-        <p class="modal-text">
-            Каждая цветная линия - отдельный параметр. Все они рисуются на общей шкале, поэтому линии могут пересекаться - это нормально. Слева по вертикали - значения, снизу по горизонтали - даты понедельников месяца.
-        </p>
-
-        <p class="modal-text">
-            Добавляйте замер раз в неделю или две, чтобы видеть честную динамику. Стрелки сверху переключают месяцы.
-        </p>
-
+        <div class="modal-title" id="bodyProgressInfoTitle">Прогресс тела</div>
         <button class="btn btn-primary" onclick="scrollToBodyProgress()" style="margin-top:0.5rem;">
             <i class="fa-solid fa-chart-line"></i> Посмотреть данные
         </button>
