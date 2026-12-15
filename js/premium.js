@@ -57,6 +57,25 @@ function hasPremium() {
 }
 
 let premiumSlideshowRun = null;
+const premiumClips = ['videos/premium.mp4', 'videos/premium-loop.mp4'];
+const premiumBuffer = new Map();
+
+function preloadPremiumOffer() {
+    const next = Number(localStorage.getItem(WORKOUTS_COUNT_KEY) || 0) + 1;
+    if (hasPremium() || next % 3 || premiumSlideshowRun) return;
+    for (const path of premiumClips) {
+        if (premiumBuffer.has(path)) continue;
+        const request = fetch(path, {priority:'low'}).then(response => {
+            if (!response.ok) throw Error('Video unavailable');
+            return response.blob();
+        }).catch(() => {
+            premiumBuffer.delete(path);
+            return null;
+        });
+        premiumBuffer.set(path, request);
+    }
+}
+
 
 window.openPremiumSlideshow = function () {
     if (premiumSlideshowRun) return premiumSlideshowRun;
@@ -71,7 +90,25 @@ window.openPremiumSlideshow = function () {
         video.disablePictureInPicture = true;
         video.setAttribute('aria-label', 'Преимущества и тарифы SportApp PREMIUM');
         buyButton.disabled = true;
-        stage.replaceChildren(video, buyButton);
+        const urls = [];
+        async function source(path) {
+            const blob = await premiumBuffer.get(path);
+            if (!blob || !dialog.open) return path;
+            const url = URL.createObjectURL(blob);
+            urls.push(url);
+            return url;
+        }
+        // На широких экранах продолжаем кадр по бокам, сохраняя текст в центре.
+        const backdrop = document.createElement('canvas');
+        backdrop.width = 54;
+        backdrop.height = 96;
+        const ctx = backdrop.getContext('2d');
+        function paint() {
+            const clip = stage.querySelector('video');
+            if (clip?.readyState >= 2 && backdrop.offsetWidth) ctx.drawImage(clip, 0, 0, 54, 96);
+        }
+        stage.replaceChildren(backdrop, video, buyButton);
+        const timer = setInterval(paint, 100);
         dialog.oncancel = event => event.preventDefault();
         dialog.showModal();
 
@@ -85,6 +122,10 @@ window.openPremiumSlideshow = function () {
             function finish() {
                 if (!dialog.open) return;
                 clearTimeout(watchdog);
+                clearInterval(timer);
+                backdrop.remove();
+                premiumBuffer.clear();
+                urls.forEach(url => URL.revokeObjectURL(url));
                 buyButton.onclick = dialog.oncancel = null;
                 video.onerror = video.onended = video.ontimeupdate = null;
                 video.pause();
@@ -114,18 +155,25 @@ window.openPremiumSlideshow = function () {
                 const loop = document.createElement('video');
                 loop.muted = loop.loop = loop.playsInline = true;
                 loop.setAttribute('aria-hidden', 'true');
-                loop.src = 'videos/premium-loop.mp4';
+
                 loop.onplaying = () => {
                     if (video.isConnected) video.replaceWith(loop);
                 };
                 loop.onerror = () => {
                     if (loop.isConnected) loop.replaceWith(video);
                 };
-                loop.play().catch(() => {});
+                source(premiumClips[1]).then(src => {
+                    if (!video.isConnected) return;
+                    loop.src = src;
+                    loop.play().catch(() => {});
+                });
             };
-            video.src = 'videos/premium.mp4';
             resetTimeout();
-            video.play().catch(finish);
+            source(premiumClips[0]).then(src => {
+                if (!video.isConnected) return;
+                video.src = src;
+                video.play().catch(finish);
+            });
         });
 
         openPremiumModal();

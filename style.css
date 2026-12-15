@@ -8179,24 +8179,39 @@ body.theme-dark-mode #premiumSlideshow {
 #premiumSlideshowStage {
     position: absolute;
     inset: 0;
-    margin: auto;
-    width: min(100vw, 56.25dvh);
-    aspect-ratio: 9 / 16;
+    overflow: hidden;
+    background: #0c0b12;
     container-type: size;
 }
 
+#premiumSlideshowStage canvas {
+    display: none;
+    position: absolute;
+    inset: -8%;
+    width: 116%;
+    height: 116%;
+    object-fit: cover;
+    filter: blur(24px) brightness(.65);
+}
+
 #premiumSlideshowStage video {
+    position: relative;
     display: block;
-    width: 100%;
+    margin: auto;
+    width: min(100%, 59dvh);
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
+}
+
+@media (min-aspect-ratio: 59/100) {
+    #premiumSlideshowStage canvas { display: block; }
 }
 
 #premiumSlideshowBuy {
     position: absolute;
     z-index: 1;
     left: 50%;
-    top: 89%;
+    top: min(89%, calc(100% - 32px - env(safe-area-inset-bottom, 0px)));
     transform: translate(-50%, -50%);
     box-sizing: border-box;
     width: min(320px, calc(100% - 32px));
@@ -8214,10 +8229,10 @@ body.theme-dark-mode #premiumSlideshow {
 
 #premiumSlideshowBuy:disabled { display: none; }
 #premiumSlideshowBuy:enabled {
-    width: min(320px, 85%);
+    width: min(320px, 85%, 48dvh);
     min-height: min(44px, 12cqh);
     padding: min(12px, 2cqh) 4px;
-    font-size: min(16px, 6cqw);
+    font-size: min(16px, 6cqw, 3.5cqh);
     background: #dc143c;
 }
 
@@ -8228,7 +8243,7 @@ body.theme-dark-mode #premiumSlideshow {
 
     #premiumSlideshow[open] #premiumSlideshowStage,
     #premiumSlideshow[open] #premiumSlideshowBuy {
-        animation: premiumContentFadeIn 300ms ease both;
+        animation: premiumContentFadeIn 150ms ease both;
     }
 
 }

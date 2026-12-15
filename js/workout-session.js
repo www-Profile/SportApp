@@ -970,6 +970,7 @@ function goToNextExercise() {
 // ===================ТАЙМЕР ===================
 function startSessionTimer() {
     if (sessionTimerInterval) return;
+    preloadPremiumOffer();
     isSessionPaused = false;
     sessionTimerInterval = setInterval(() => {
         if (isSessionPaused) return; // ← не считаем, пока пауза
@@ -1437,7 +1438,7 @@ function finishWorkoutAndShare(completedCount, xpEarned, exercisesCount, seconds
                 markPremiumOfferShown();
                 setTimeout(() => {
                     enqueueModal({ type: 'premium' });
-                }, 1500);
+                }, 550);
             }
         } catch (error) {
             console.error('❌ Ошибка сохранения тренировки:', error);
