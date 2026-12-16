@@ -99,6 +99,7 @@ function renderReadyPrograms() {
         const block = premiumList.closest('.section-block');
         if (block) block.style.display = premiumHtml.length ? '' : 'none';
     }
+    window.readyProgramsEditor?.loadLayout();
 }
 
 // ─── Карточка готовой программы (вынесено, чтобы не дублировать разметку) ───

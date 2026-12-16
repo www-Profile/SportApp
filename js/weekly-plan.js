@@ -260,7 +260,7 @@
                 } catch (err) {
                     showToast(
                         err.message === 'stale'
-                            ? 'План изменён на другом устройстве. Откройте его заново.'
+                            ? 'План изменился во время редактирования. Откройте его заново.'
                             : 'Не удалось сохранить план. Проверьте подключение.',
                     );
                 } finally {
@@ -270,16 +270,46 @@
             'btn btn-primary',
         );
     }
-    function writer() {
-        const target = ref,
-            version = raw;
-        return async (next) => {
+    function acceptPlan(value) {
+        const next = decode(value);
+        raw = value;
+        plan = next;
+        root.hidden = false;
+        render();
+    }
+
+    function writer(day) {
+        const target = ref, base = structuredClone(plan);
+        const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+        return async (next, clear = false) => {
             if (target !== ref) return;
-            await firebase.firestore().runTransaction(async (tx) => {
-                const s = await tx.get(target);
-                if (s.get('settings.weeklyPlan') !== version) throw Error('stale');
-                tx.update(target, { 'settings.weeklyPlan': JSON.stringify(next) });
+            const committed = await firebase.firestore().runTransaction(async tx => {
+                const snapshot = await tx.get(target);
+                const value = snapshot.get('settings.weeklyPlan');
+                const latest = decode(value);
+                if (target !== ref) throw Error('stale');
+                const merged = structuredClone(latest);
+                // Only compare fields this edit can overwrite. Never lose edits to other days.
+                if (clear) {
+                    if (!same(latest, base)) throw Error('stale');
+                } else if (Number.isInteger(day)) {
+                    if (base.start !== latest.start || base.weeks !== latest.weeks ||
+                        (!same(latest.days[day], base.days[day]) && !same(latest.days[day], next.days[day])))
+                        throw Error('stale');
+                    merged.days[day] = next.days[day];
+                } else {
+                    for (const key of ['start', 'weeks', 'compact', 'repeat']) {
+                        if (next[key] === base[key]) continue;
+                        if (latest[key] !== base[key] && latest[key] !== next[key]) throw Error('stale');
+                        merged[key] = next[key];
+                    }
+                }
+                const result = JSON.stringify(clear ? next : merged);
+                if (value !== result) tx.update(target, { 'settings.weeklyPlan': result });
+                return { value, result };
             });
+            if (target !== ref) return;
+            if (raw === committed.value && raw !== committed.result) acceptPlan(committed.result);
             hidePlan();
         };
     }
@@ -293,7 +323,7 @@
         return o;
     }
     function edit(i) {
-        const save = writer(),
+        const save = writer(i),
             next = structuredClone(plan),
             map = catalog();
         const list = [...rows(i)];
@@ -413,7 +443,7 @@
         erase.onclick = async () => {
             erase.disabled = dismiss.disabled = true;
             try {
-                await save(empty());
+                await save(empty(), true);
                 closeQuestion(false);
             } catch {
                 showToast('Не удалось очистить план. Откройте настройки заново.');
@@ -502,16 +532,12 @@
                 if (ref !== target || !s.exists) return;
                 const value = s.get('settings.weeklyPlan');
                 if (plan && raw === value) return;
-                raw = value;
                 try {
-                    plan = decode(raw);
+                    acceptPlan(value);
                 } catch {
                     root.hidden = true;
                     return;
                 }
-
-                root.hidden = false;
-                render();
             },
             () => {
                 root.hidden = true;

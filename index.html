@@ -1222,47 +1222,6 @@
 </div>
 
                 <div id="statsBlocksContainer">
-                    <div class="section-block open" data-block-id="muscle-map">
-                        <div class="section-header">
-                            <h2 class="section-title">Карта нагрузки на мышцы</h2>
-                            <button class="section-toggle" aria-label="Свернуть или развернуть карту"><i class="fa-solid fa-chevron-right"></i></button>
-                            <button class="section-drag" touch-action="none" aria-label="Переместить карту"><i class="fa-solid fa-grip-lines"></i></button>
-                        </div>
-                        <div class="section-body">
-                            <div id="muscleMap" class="muscle-map calendar-container stats-panel">
-                                <div class="toggle-group mm-period" role="group" aria-label="Период нагрузки">
-                                    <button class="toggle-btn" data-period="week" aria-pressed="false">Неделя</button>
-                                    <button class="toggle-btn" data-period="month" aria-pressed="false">Месяц</button>
-                                    <button class="toggle-btn toggle-btn-active" data-period="all" aria-pressed="true">Всё время</button>
-                                </div>
-                                <div class="calendar-nav mm-nav" hidden>
-                                    <button class="btn-calendar-nav" data-step="-1" aria-label="Предыдущий период"><i class="fa-solid fa-chevron-left"></i></button>
-                                    <span class="weekly-load-naw-title" aria-live="polite"></span>
-                                    <button class="btn-calendar-nav" data-step="1" aria-label="Следующий период"><i class="fa-solid fa-chevron-right"></i></button>
-                                </div>
-                                <div class="mm-chart" hidden>
-                                    <div class="mm-figure">
-                                        <img width="1206" height="1305" alt="Нагрузка на мышцы спереди и сзади">
-                                        <svg viewBox="0 0 1206 1305" aria-hidden="true"></svg>
-                                    </div>
-                                </div>
-                                <div class="stats-banner mm-loading" role="status">
-                                    <div class="stats-banner-icon" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
-                                            <path d="M5 19v-5M12 19V5M19 19V9"/>
-                                        </svg>
-                                    </div>
-                                    <div class="skeleton-info">
-                                        <span class="stats-banner-title">Загрузка карты…</span>
-                                        <div class="skeleton skeleton-line skeleton-line-w-80" aria-hidden="true"></div>
-                                        <div class="skeleton skeleton-line skeleton-line-w-40" aria-hidden="true"></div>
-                                    </div>
-                                </div>
-                                <div class="muscle-modal-text mm-status" role="status" hidden></div>
-                            </div>
-                        </div>
-                    </div>
-
                     <div class="section-block" data-block-id="muscles">
                         <div class="section-header">
                             <h2 class="section-title">Нагрузка по группам мышц</h2>
@@ -1334,6 +1293,42 @@
         </div>
     </div>
 </div>
+
+                    <div class="section-block open" data-block-id="muscle-map">
+                        <div class="section-header">
+                            <h2 class="section-title">Карта нагрузки на мышцы</h2>
+                            <button class="section-toggle" aria-label="Свернуть или развернуть карту"><i class="fa-solid fa-chevron-right"></i></button>
+                            <button class="section-drag" touch-action="none" aria-label="Переместить карту"><i class="fa-solid fa-grip-lines"></i></button>
+                        </div>
+                        <div class="section-body">
+                            <div id="muscleMap" class="muscle-map calendar-container stats-panel">
+                                <div class="toggle-group mm-period" role="group" aria-label="Период нагрузки">
+                                    <button class="toggle-btn" data-period="week" aria-pressed="false">Неделя</button>
+                                    <button class="toggle-btn" data-period="month" aria-pressed="false">Месяц</button>
+                                    <button class="toggle-btn toggle-btn-active" data-period="all" aria-pressed="true">Всё время</button>
+                                </div>
+                                <div class="calendar-nav mm-nav" hidden>
+                                    <button class="btn-calendar-nav" data-step="-1" aria-label="Предыдущий период"><i class="fa-solid fa-chevron-left"></i></button>
+                                    <span class="weekly-load-naw-title" aria-live="polite"></span>
+                                    <button class="btn-calendar-nav" data-step="1" aria-label="Следующий период"><i class="fa-solid fa-chevron-right"></i></button>
+                                </div>
+                                <div class="mm-chart" hidden>
+                                    <div class="mm-figure">
+                                        <img width="1206" height="1305" alt="Нагрузка на мышцы спереди и сзади">
+                                        <svg viewBox="0 0 1206 1305" aria-hidden="true"></svg>
+                                    </div>
+                                </div>
+                                <div class="stats-banner mm-loading" role="status" aria-label="Загрузка карты">
+                                    <div class="skeleton skeleton-icon"></div>
+                                    <div class="skeleton-info">
+                                        <div class="skeleton skeleton-line skeleton-line-w-80" aria-hidden="true"></div>
+                                        <div class="skeleton skeleton-line skeleton-line-w-40" aria-hidden="true"></div>
+                                    </div>
+                                </div>
+                                <div class="muscle-modal-text mm-status" role="status" hidden></div>
+                            </div>
+                        </div>
+                    </div>
 
 <!-- Блок: Прогресс тела -->
 <div class="section-block" data-block-id="body-progress" id="body-progress-block">
@@ -2114,7 +2109,7 @@
     </div>
     <div class="scroll-wrapper-modal" style=" margin-bottom: 0.5rem;">
         <div id="challengeFriendSelect" class="challenge-friends-picker">
-            <div class="challenge-friends-loading">Загрузка...</div>
+            <div class="skeleton skeleton-line skeleton-line-w-60" role="status" aria-label="Загрузка"></div>
         </div>
     </div>
 </div>

@@ -376,14 +376,19 @@ function showPages(el, read, draw, empty, loading = '', auto = true) {
     more.type = 'button';
     more.className = 'btn btn-secondary list-more';
     more.style.cssText = 'grid-column:1/-1;width:100%;margin:8px 0;overflow-anchor:none';
-    el.innerHTML = loading;
+    el.innerHTML = loading || Skeleton.itemCardList(3);
     el.append(more);
     async function next() {
         if (job.busy || !valid() || more.parentNode !== el) return;
         job.busy = true;
         job.observer?.disconnect();
         more.disabled = true;
-        more.textContent = 'Загрузка…';
+        more.hidden = true;
+        const status = document.createElement('div');
+        status.className = 'list-loading';
+        status.setAttribute('role', 'status');
+        status.textContent = 'Загрузка…';
+        if (job.count) more.before(status);
         try {
             const result = read(job.cursor);
             const page = result?.then ? await result : result;
@@ -419,6 +424,8 @@ function showPages(el, read, draw, empty, loading = '', auto = true) {
             more.textContent = 'Не удалось загрузить. Повторить';
             console.warn('Загрузка списка', e);
         } finally {
+            status.remove();
+            more.hidden = false;
             more.disabled = false;
             job.busy = false;
         }

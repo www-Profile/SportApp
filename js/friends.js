@@ -483,7 +483,7 @@ async function renderFriendsInProfile() {
                         })
                         .join(''),
                 '<p class="modal-text">Пользователи не найдены</p>',
-                '<p role="status" class="modal-text">Загрузка пользователей...</p>'
+                Skeleton.itemCardList(3)
             );
         };
 
@@ -550,9 +550,7 @@ async function renderFriendsInProfile() {
         <span class="empty-icon">📧</span>
         <h3 class="empty-title">Нет заявок</h3>
         <p class="empty-text">Здесь будут отображаться входящие заявки.</p>
-        <button class="btn btn-primary" onclick="focusFriendSearch()">
-            <i class="fa-solid fa-magnifying-glass"></i> Найти друзей
-        </button>
+
     </div>`
         );
     const me = await firebase.firestore().collection('users').doc(owner).get();

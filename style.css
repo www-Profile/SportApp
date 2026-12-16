@@ -8789,3 +8789,19 @@ body.theme-dark-mode .sound-row input {
 ) {
     display: none;
 }
+
+.list-more[hidden] { display: none !important; }
+.list-loading {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: .5rem 0;
+    font-size: .8rem;
+    color: #858b96;
+    text-align: center;
+}
+#page-loading.loading-animate .hero-features .feature :is(i, span) {
+    animation-duration: .65s;
+    animation-delay: .2s;
+}
+#page-loading.loading-animate .hero-features .feature:nth-child(2) :is(i, span) { animation-delay: .55s; }
+#page-loading.loading-animate .hero-features .feature:nth-child(3) :is(i, span) { animation-delay: .9s; }

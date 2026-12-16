@@ -148,7 +148,16 @@ async function loadStats() {
     window.MuscleMap?.prepare();
     if (!user) return;
     const profile = getUserProfile(user.uid);
-    const result = await getUserWorkoutsFromFirestore(user.uid);
+    const placeholders = [];
+    for (const id of ['exerciseMuscleStats', 'categoriesStats', 'workoutHistory']) {
+        const node = document.getElementById(id);
+        if (!node || node.childElementCount) continue;
+        node.innerHTML = Skeleton.historyRowList(3);
+        placeholders.push(...node.children);
+    }
+    const result = await getUserWorkoutsFromFirestore(user.uid).finally(() => {
+        for (const row of placeholders) row.remove();
+    });
     if (firebase.auth().currentUser?.uid !== user.uid) return;
     if (!result.success) {
         window.MuscleMap?.error();
@@ -213,7 +222,7 @@ async function loadStats() {
             .map((cat) => {
                 const count = exerciseCounts[cat] || 0;
                 const percent = Math.round((count / maxCount) * 100);
-                return `<div class="stat-item"><span class="stat-name">${escapeHtml(cat)}</span><div class="stat-bar"><div class="stat-fill" style="width:${escapeHtml(percent)}%;"></div></div><span class="stat-count">${escapeHtml(count)}</span></div>`;
+                return `<div class="stat-item" data-muscle-name="${escapeHtml(cat)}"><span class="stat-name">${escapeHtml(cat)}</span><div class="stat-bar"><div class="stat-fill" style="width:${escapeHtml(percent)}%;"></div></div><span class="stat-count">${escapeHtml(count)}</span></div>`;
             })
             .join('');
     }
@@ -248,7 +257,7 @@ async function loadStats() {
             .map((cat) => {
                 const count = categoryCounts[cat] || 0;
                 const percent = Math.round((count / maxCount) * 100);
-                return `<div class="stat-item"><span class="stat-name">${escapeHtml(cat)}</span><div class="stat-bar"><div class="stat-fill" style="width:${escapeHtml(percent)}%;"></div></div><span class="stat-count">${escapeHtml(count)}</span></div>`;
+                return `<div class="stat-item" data-category-name="${escapeHtml(cat)}"><span class="stat-name">${escapeHtml(cat)}</span><div class="stat-bar"><div class="stat-fill" style="width:${escapeHtml(percent)}%;"></div></div><span class="stat-count">${escapeHtml(count)}</span></div>`;
             })
             .join('');
     }

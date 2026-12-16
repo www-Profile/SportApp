@@ -277,7 +277,7 @@ const Challenges = {
         this._selectedFriends = new Set();
         this._updateFriendsCounter();
 
-        container.innerHTML = '<div class="challenge-friends-loading">Загрузка...</div>';
+        container.innerHTML = Skeleton.itemCardList(3);
 
         const user = firebase.auth().currentUser;
         if (!user) {

@@ -503,7 +503,10 @@ function deleteWorkout(id) {
 
 function renderMyWorkouts() {
     const container = document.getElementById('myWorkoutsList');
-    const workouts = getMyWorkouts();
+    const order = readLayout('workoutsLayout').myWorkoutsList || [];
+    const ranks = new Map(order.map((id, i) => [id, i]));
+    const workouts = [...getMyWorkouts()].sort((a,b) =>
+        (ranks.get(String(a._id)) ?? Infinity) - (ranks.get(String(b._id)) ?? Infinity));
     const isEditing = !!(window.workoutsEditor && window.workoutsEditor.isEditing);
 
     if (workouts.length === 0) {

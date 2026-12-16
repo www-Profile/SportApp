@@ -60,6 +60,8 @@ async function initializeAccount(user) {
             AuthFlow.signedOut();
             return;
         }
+        const coldStart = user.emailVerified && !document.querySelector('.page-active');
+        if (coldStart) switchToPage('page-loading');
         let offline = false;
         try {
             await user.reload();
@@ -91,6 +93,11 @@ async function initializeAccount(user) {
         }
         adoptLocalWorkouts(user.uid);
         sessionStorage.removeItem('sportapp.login.' + user.uid);
+        if (coldStart && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const remaining = LOADING_ANIM_DURATION_MS - (Date.now() - _loadingAnimStartTime);
+            if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+            if (!current()) return;
+        }
         AuthFlow.clear();
         enterApp();
         FirstRun.render();

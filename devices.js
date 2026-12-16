@@ -288,7 +288,7 @@
             status('Для управления устройствами разрешите хранение данных сайта.');
             return;
         }
-        status('Загрузка устройств…');
+        $('devicesStatus').innerHTML = Skeleton.historyRowList(2);
         s.off = s.ref.onSnapshot(
             { includeMetadataChanges: true },
             (snap) => {

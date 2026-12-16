@@ -3,16 +3,14 @@ function getDefaultStatsLayout() {
     return {
         statsSummary: ['minutes', 'workouts', 'exercises'],
         statsBlocksContainer: [
-            'muscle-map',
             'muscles',
             'categories',
             'calendar',
             'weekly-load',
+            'muscle-map',
             'body-progress',
             'history',
-            'monthly-badges',
-            'world-leaderboard',
-            'friends-leaderboard'
+            'monthly-badges'
         ],
         exerciseMuscleStats: ['Руки', 'Плечи', 'Пресс', 'Грудь', 'Спина', 'Ноги', 'Ягодицы'],
         categoriesStats: [
@@ -37,144 +35,47 @@ function getDefaultWorkoutsLayout() {
         workoutsBlocksContainer: ['strength', 'fitness', 'premium'],
         catalogGridStrength: ['Руки', 'Плечи', 'Пресс', 'Грудь', 'Спина', 'Ноги', 'Всё тело'],
         catalogGridFitness: ['Зарядка', 'Растяжка', 'Растяжка позвоночника', 'Кардио', 'Пилатес'],
-        catalogGridPremium: ['Кроссфит', 'Мужская сила', 'Женское счастье', 'ГТО'],
+        catalogGridPremium: ['Кроссфит', 'ГТО', 'Мужская сила', 'Женское счастье'],
         myWorkoutsList: []
     };
 }
 
-function saveStatsLayout(layout) {
-    localStorage.setItem('statsLayout', JSON.stringify(layout));
-}
-
-function saveWorkoutsLayout(layout) {
-    localStorage.setItem('workoutsLayout', JSON.stringify(layout));
+function readLayout(key) {
+    try {
+        const layout = JSON.parse(localStorage.getItem(key)) || {};
+        if (key === 'statsLayout') {
+            const defaults = getDefaultStatsLayout();
+            const blocks = layout.statsBlocksContainer;
+            if (Array.isArray(blocks)) {
+                const order = [...new Set(blocks)].filter(id => defaults.statsBlocksContainer.includes(id));
+                if (!order.includes('weekly-load')) order.push('weekly-load');
+                if (!order.includes('muscle-map') || (!layout.mapOrderSaved && order[0] === 'muscle-map')) {
+                    if (order[0] === 'muscle-map') order.shift();
+                    order.splice(order.indexOf('weekly-load') + 1, 0, 'muscle-map');
+                }
+                layout.statsBlocksContainer = order.concat(defaults.statsBlocksContainer.filter(id => !order.includes(id)));
+            }
+            if (!layout.worldStatsBlocksContainer) {
+                const legacy = JSON.parse(localStorage.getItem('worldStatsLayout'));
+                if (legacy?.worldStatsBlocksContainer) layout.worldStatsBlocksContainer = legacy.worldStatsBlocksContainer;
+            }
+        }
+        return layout;
+    } catch { return {}; }
 }
 
 function applySavedWorkoutsOrder() {
-    const layout = JSON.parse(localStorage.getItem('workoutsLayout'));
-    if (!layout) return;
-
-    const blocksContainer = document.getElementById('workoutsBlocksContainer');
-    if (blocksContainer && layout.workoutsBlocksContainer) {
-        const blockMap = {};
-        blocksContainer.querySelectorAll('.section-block').forEach((b) => {
-            const id = b.dataset.blockId;
-            if (id) blockMap[id] = b;
-        });
-        layout.workoutsBlocksContainer.forEach((id) => {
-            if (blockMap[id]) blocksContainer.appendChild(blockMap[id]);
-        });
-    }
-
-    const containers = [
-        { id: 'catalogGridStrength', dataAttr: 'category' },
-        { id: 'catalogGridFitness', dataAttr: 'category' },
-        { id: 'catalogGridPremium', dataAttr: 'category' },
-        { id: 'myWorkoutsList', dataAttr: 'workoutId' }
-    ];
-    containers.forEach(({ id, dataAttr }) => {
-        const list = document.getElementById(id);
-        if (!list) return;
-        const items = layout[id] || [];
-        if (items.length === 0) return;
-        const childMap = {};
-        list.querySelectorAll('.item-card').forEach((el) => {
-            const key = el.dataset[dataAttr];
-            if (key) childMap[key] = el;
-        });
-        items.forEach((key) => {
-            if (childMap[key]) list.appendChild(childMap[key]);
-        });
-    });
+    if (!window.workoutsEditor?.isEditing) window.workoutsEditor?.loadLayout();
 }
 
 function applySavedStatsOrder() {
-    const layout = JSON.parse(localStorage.getItem('statsLayout'));
-    if (!layout) return;
-
-    // ★ Миграция: если body-progress ещё нет в layout — добавим его
-    if (layout.statsBlocksContainer && !layout.statsBlocksContainer.includes('body-progress')) {
-        const historyIdx = layout.statsBlocksContainer.indexOf('history');
-        if (historyIdx !== -1) {
-            // Вставляем сразу после 'history'
-            layout.statsBlocksContainer.splice(historyIdx + 1, 0, 'body-progress');
-        } else {
-            // Fallback — в конец
-            layout.statsBlocksContainer.push('body-progress');
-        }
-        // Сохраняем обновлённый layout обратно
-        localStorage.setItem('statsLayout', JSON.stringify(layout));
-        saveLayoutToFirestore('statsLayout', layout);
-    }
-
-    const summary = document.getElementById('statsSummary');
-    if (summary && layout.statsSummary) {
-        const childMap = {};
-        summary.querySelectorAll('.stat-card').forEach((el) => {
-            const id = el.dataset.statId;
-            if (id) childMap[id] = el;
-        });
-        layout.statsSummary.forEach((id) => {
-            if (childMap[id]) summary.appendChild(childMap[id]);
-        });
-    }
-
-    const blocksContainer = document.getElementById('statsBlocksContainer');
-    if (blocksContainer && layout.statsBlocksContainer) {
-        const blockMap = {};
-        blocksContainer.querySelectorAll('.section-block').forEach((b) => {
-            const id = b.dataset.blockId;
-            if (id) blockMap[id] = b;
-        });
-        layout.statsBlocksContainer.forEach((id) => {
-            if (blockMap[id]) blocksContainer.appendChild(blockMap[id]);
-        });
-    }
-
-    const lists = [
-        { id: 'exerciseMuscleStats', dataAttr: 'muscleName' },
-        { id: 'categoriesStats', dataAttr: 'categoryName' }
-    ];
-    lists.forEach(({ id, dataAttr }) => {
-        const list = document.getElementById(id);
-        if (!list) return;
-        const items = layout[id] || [];
-        if (items.length === 0) return;
-        const childMap = {};
-        list.querySelectorAll('.stat-item').forEach((el) => {
-            const name = el.querySelector('.stat-name')?.textContent;
-            if (name) childMap[name] = el;
-        });
-        items.forEach((name) => {
-            if (childMap[name]) list.appendChild(childMap[name]);
-        });
-    });
+    if (!window.statsEditor?.isEditing) window.statsEditor?.loadLayout();
 }
 
 function applySavedWorldStatsOrder() {
-    const layout = JSON.parse(localStorage.getItem('worldStatsLayout'));
-    if (!layout) return;
-
-    const container = document.getElementById('worldStatsBlocksContainer');
-    if (!container) return;
-
-    const items = layout['worldStatsBlocksContainer'] || [];
-    if (items.length === 0) return;
-
-    const childMap = {};
-    container.querySelectorAll('.section-block').forEach((el) => {
-        const id = el.dataset.blockId;
-        if (id) childMap[id] = el;
-    });
-
-    items.forEach((id) => {
-        if (childMap[id]) {
-            container.appendChild(childMap[id]);
-        }
-    });
+    applySavedStatsOrder();
 }
 
-// ===================УНИВЕРСАЛЬНАЯ СИСТЕМА РЕДАКТИРОВАНИЯ СТРАНИЦ ===================
 class PageEditor {
     constructor(config) {
         this.pageId = config.pageId;
@@ -212,36 +113,25 @@ class PageEditor {
     }
 
     loadLayout() {
-        const saved = localStorage.getItem(this.storageKey);
-        if (saved) {
-            try {
-                const layout = JSON.parse(saved);
-                this.applyLayout(layout);
-                return;
-            } catch (e) {}
-        }
-        this.applyLayout(this.defaultLayout);
+        this.applyLayout({ ...this.defaultLayout, ...readLayout(this.storageKey) });
     }
 
     applyLayout(layout) {
-        this.containers.forEach((container) => {
-            const element = document.getElementById(container.id);
-            if (!element) return;
-
-            const items = layout[container.id] || [];
-            if (items.length === 0) return;
-
-            const childMap = {};
-            Array.from(element.children).forEach((child) => {
-                const id = child.dataset[container.dataAttr];
-                if (id) childMap[id] = child;
+        this.containers.forEach(({ id, dataAttr }) => {
+            const element = document.getElementById(id);
+            const items = layout[id];
+            if (!element || !Array.isArray(items) || !items.length) return;
+            const children = [...element.children].filter(child => child.dataset[dataAttr]);
+            const rank = new Map(items.map((item, index) => [String(item), index]));
+            const position = child => rank.get(child.dataset[dataAttr]) ?? Infinity;
+            const ordered = children.slice().sort((a, b) => position(a) - position(b));
+            if (ordered.every((child, i) => child === children[i])) return;
+            const slots = children.map(child => {
+                const slot = document.createComment('order');
+                child.replaceWith(slot);
+                return slot;
             });
-
-            items.forEach((id) => {
-                if (childMap[id]) {
-                    element.appendChild(childMap[id]);
-                }
-            });
+            slots.forEach((slot, i) => slot.replaceWith(ordered[i]));
         });
     }
 
@@ -263,7 +153,6 @@ class PageEditor {
 
     enableEdit() {
         this.isEditing = true;
-        this.backupLayout = this.getCurrentLayout();
 
         this.containers.forEach((container) => {
             const element = document.getElementById(container.id);
@@ -277,6 +166,7 @@ class PageEditor {
 
         // ★ Сначала рендерим (показываем мусорки), потом Sortable
         if (typeof this.onEnable === 'function') this.onEnable();
+        this.backupLayout = this.getCurrentLayout();
 
         this.initSortables();
 
@@ -325,6 +215,11 @@ class PageEditor {
 
     save() {
         const layout = this.getCurrentLayout();
+        const previous = readLayout(this.storageKey);
+        for (const key of Object.keys(layout)) {
+            if (!layout[key].length && previous[key]?.length) layout[key] = previous[key];
+        }
+        if (this.storageKey === 'statsLayout') layout.mapOrderSaved = true;
         localStorage.setItem(this.storageKey, JSON.stringify(layout));
         saveLayoutToFirestore(this.storageKey, layout);
 
@@ -345,15 +240,13 @@ class PageEditor {
             'Сбросить порядок?',
             'Вернуть стандартный порядок элементов?',
             () => {
-                // 1. Удаляем сохранённый лейаут
-                localStorage.removeItem(this.storageKey);
-
-                // 2. Отключаем режим редактирования
-                this.disableEdit(false);
-
-                // 3. Применяем дефолтный лейаут
-                this.applyLayout(this.defaultLayout);
-
+                const layout = this.defaultLayout;
+                localStorage.setItem(this.storageKey, JSON.stringify(layout));
+                if (this.storageKey === 'statsLayout') localStorage.removeItem('worldStatsLayout');
+                saveLayoutToFirestore(this.storageKey, layout);
+                this.backupLayout = null;
+                this.disableEdit(true);
+                this.applyLayout(layout);
                 showToast('🔄 Порядок сброшен к стандартному');
             },
             'Сбросить'
@@ -499,16 +392,9 @@ async function saveLayoutToFirestore(layoutKey, layout) {
     if (!user) return;
 
     try {
-        const doc = await firebase.firestore().collection('users').doc(user.uid).get();
-        const layouts = doc.exists ? doc.data().layouts || {} : {};
-        layouts[layoutKey] = layout;
-
-        await firebase.firestore().collection('users').doc(user.uid).set(
-            {
-                layouts: layouts
-            },
-            { merge: true }
-        );
+        await firebase.firestore().collection('users').doc(user.uid).update({
+            ['layouts.' + layoutKey]: layout
+        });
     } catch (error) {
         console.error('❌ Ошибка сохранения раскладки:', error);
     }
@@ -519,14 +405,19 @@ async function loadLayoutsFromFirestore() {
     if (!user) return;
 
     try {
+        const keys = ['statsLayout', 'workoutsLayout', 'myProgramsLayout', 'readyProgramsLayout', 'worldStatsLayout'];
+        const before = new Map(keys.map(key => [key, localStorage.getItem(key)]));
         const doc = await firebase.firestore().collection('users').doc(user.uid).get();
         if (!doc.exists) return;
+        if (firebase.auth().currentUser?.uid !== user.uid) return;
         const layouts = doc.data().layouts || {};
 
         // Применяем к localStorage
-        for (const key in layouts) {
+        for (const key of keys) {
+            if (!layouts[key] || before.get(key) !== localStorage.getItem(key)) continue;
             localStorage.setItem(key, JSON.stringify(layouts[key]));
         }
+        if (!window.readyProgramsEditor?.isEditing) window.readyProgramsEditor?.loadLayout();
     } catch (error) {
         console.error('❌ Ошибка загрузки раскладок:', error);
     }
@@ -551,37 +442,7 @@ window.statsEditor = new PageEditor({
         { id: 'globalStatsContainer', dataAttr: 'statId', handle: '.stat-card' }, // ★ ДОБАВИЛИ
         { id: 'worldStatsBlocksContainer', dataAttr: 'blockId', handle: '.section-drag' }
     ],
-    defaultLayout: {
-        statsSummary: ['minutes', 'workouts', 'exercises'],
-        statsBlocksContainer: [
-            'muscle-map',
-            'muscles',
-            'categories',
-            'calendar',
-            'weekly-load',
-            'body-progress',
-            'history',
-            'monthly-badges',
-            'world-leaderboard',
-            'friends-leaderboard'
-        ],
-        exerciseMuscleStats: ['Руки', 'Плечи', 'Пресс', 'Грудь', 'Спина', 'Ноги', 'Ягодицы'],
-        exerciseMuscleStats: ['Руки', 'Плечи', 'Пресс', 'Грудь', 'Спина', 'Ноги', 'Ягодицы'],
-        categoriesStats: [
-            'Руки',
-            'Плечи',
-            'Пресс',
-            'Грудь',
-            'Спина',
-            'Ноги',
-            'Ягодицы',
-            'Кардио',
-            'Гибкость',
-            'Всё тело'
-        ],
-        globalStatsContainer: ['minutes', 'workouts', 'exercises'], // ★ ДОБАВИЛИ
-        worldStatsBlocksContainer: ['community-achievements', 'world-leaderboard', 'friends-leaderboard']
-    }
+    defaultLayout: getDefaultStatsLayout()
 });
 // ===================ЕДИНЫЙ РЕДАКТОР тренировок ===================
 window.workoutsEditor = new PageEditor({
@@ -680,59 +541,6 @@ window.readyProgramsEditor = new PageEditor({
     },
     onEnable: () => renderReadyPrograms(),
     onDisable: () => renderReadyPrograms(),
-    onSave: (layout) => {
-        const freeIds = layout.freeProgramsList || [];
-        const premiumIds = layout.premiumProgramsList || [];
-        const order = [...freeIds, ...premiumIds];
-
-        const byId = {};
-        PRESET_PROGRAMS.forEach((p) => (byId[p.id] = p));
-
-        const reordered = order.map((id) => byId[id]).filter(Boolean);
-        PRESET_PROGRAMS.forEach((p) => {
-            if (!order.includes(p.id)) reordered.push(p);
-        });
-
-        // Переставляем PRESET_PROGRAMS in-place
-        PRESET_PROGRAMS.length = 0;
-        PRESET_PROGRAMS.push(...reordered);
-    }
-});
-
-document.getElementById('resetWorkoutsBtn')?.addEventListener('click', function () {
-    showConfirmModal(
-        'Сбросить порядок?',
-        'Вернуть стандартный порядок элементов на странице тренировок?',
-        function () {
-            const defaultLayout = getDefaultWorkoutsLayout();
-            saveWorkoutsLayout(defaultLayout);
-            applySavedWorkoutsOrder();
-            if (window.workoutsEditor) {
-                window.workoutsEditor.destroySortables();
-                window.workoutsEditor.initSortables();
-            }
-            showToast('🔄 Порядок сброшен к стандартному');
-        },
-        'Сбросить'
-    );
-});
-
-document.getElementById('resetStatsBtn')?.addEventListener('click', function () {
-    showConfirmModal(
-        'Сбросить порядок?',
-        'Вернуть стандартный порядок элементов на странице статистики?',
-        function () {
-            const defaultLayout = getDefaultStatsLayout();
-            saveStatsLayout(defaultLayout);
-            applySavedStatsOrder();
-            if (window.statsEditor) {
-                window.statsEditor.destroySortables();
-                window.statsEditor.initSortables();
-            }
-            showToast('🔄 Порядок сброшен к стандартному');
-        },
-        'Сбросить'
-    );
 });
 
 // ===================АККОРДЕОН ===================
