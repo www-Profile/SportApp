@@ -405,10 +405,6 @@ function showOfflineModal() {
 
 function closeOfflineModal() {
     closeModal('offlineModal');
-    const loadingPage = document.getElementById('page-loading');
-    if (loadingPage && loadingPage.classList.contains('page-active')) {
-        enterApp();
-    }
 }
 
 window.addEventListener('offline', function () {

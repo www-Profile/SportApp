@@ -109,6 +109,6 @@
     .mm-row .stat-fill { transition: width .3s ease; }
 }
 
-[data-block-id="muscle-map"] .section-body,
-#muscleMap { margin-bottom: 0; padding-bottom: 0; }
+[data-block-id="muscle-map"] .section-body { margin-bottom: 0; padding-bottom: 0; }
+#muscleMap { margin-bottom: 0; padding-bottom: 6px; }
 #muscleMap .mm-chart { margin-bottom: 0; }
