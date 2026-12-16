@@ -8799,9 +8799,15 @@ body.theme-dark-mode .sound-row input {
     color: #858b96;
     text-align: center;
 }
-#page-loading.loading-animate .hero-features .feature :is(i, span) {
-    animation-duration: .65s;
-    animation-delay: .2s;
+
+#page-loading .hero-features { column-gap: .25rem; }
+#page-loading .feature { padding-inline: 0; }
+#page-loading .feature span {
+    overflow: visible;
+    text-overflow: clip;
+    font-size: clamp(10px, 3.1vw, 12.8px);
+    overflow-wrap: anywhere;
 }
-#page-loading.loading-animate .hero-features .feature:nth-child(2) :is(i, span) { animation-delay: .55s; }
-#page-loading.loading-animate .hero-features .feature:nth-child(3) :is(i, span) { animation-delay: .9s; }
+@media (prefers-reduced-motion: reduce) {
+    #page-loading.loading-animate .feature :is(i, span) { animation: none; }
+}

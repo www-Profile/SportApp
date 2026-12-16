@@ -51,11 +51,9 @@ async function initializeAccount(user) {
     loadInventorySelection(user?.uid);
     isDataLoaded = false;
     const startButton = document.getElementById('enterWorkoutApp');
-    const recovery = document.getElementById('photoLoadRecovery');
     startButton.disabled = true;
     startButton.onclick = null;
     startButton.parentElement.classList.remove('hero-buttons-ready');
-    recovery.hidden = true;
     FirstRun.close();
     setupInviteListener(null);
     setupFriendAcceptedListener(null);
@@ -109,9 +107,19 @@ async function initializeAccount(user) {
             setupInviteListener(user);
         };
         if (!coldStart) openWorkouts();
-        const preload = (items = [], catalog = true) =>
-            exercisePhotos.startup(items, catalog).catch(() => false);
-        const initialPhotos = preload();
+        else {
+            // Access is checked above. Optional data and images must not delay entry.
+            const showStart = () => {
+                if (!current() || !FirstRun.ready || !document.querySelector('#page-loading.page-active')) return;
+                startButton.onclick = openWorkouts;
+                startButton.disabled = false;
+                startButton.parentElement.classList.add('hero-buttons-ready');
+            };
+            const elapsed = Date.now() - _loadingAnimStartTime;
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            setTimeout(showStart, reduced ? 0 : Math.max(0, 3100 - elapsed));
+        }
+        exercisePhotos.startup().catch(console.warn);
         if (typeof refreshAutoCarousel === 'function') refreshAutoCarousel();
 
         // ★★★ ЕДИНАЯ ПАРАЛЛЕЛЬНАЯ ЗАГРУЗКА ★★★
@@ -128,7 +136,7 @@ async function initializeAccount(user) {
         initProfileBlocks();
         switchProfileTab('my');
 
-        const premiumReady = loadPremiumStats().catch(error => console.warn(error));
+        loadPremiumStats().catch(error => console.warn(error));
         // ★★★ ЗАГРУЖАЕМ ЗАДАНИЯ ★★★
         await loadTasks();
         await initDailyTasks();
@@ -184,44 +192,11 @@ async function initializeAccount(user) {
 
         if (!current()) return;
         if (typeof syncPendingWorkouts === 'function') syncPendingWorkouts();
-        if (coldStart) {
-            const custom = Array.isArray(customWorkouts) ? customWorkouts : [];
-            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const remaining = reduced ? 0 : LOADING_ANIM_DURATION_MS - (Date.now() - _loadingAnimStartTime);
-            const [catalogReady, customReady] = await Promise.all([
-                initialPhotos, preload(custom, false), premiumReady,
-                new Promise(resolve => setTimeout(resolve, Math.max(0, remaining)))
-            ]);
-            if (!current()) return;
-            const reveal = () => {
-                if (!current() || isDataLoaded) return;
-                recovery.hidden = true;
-                retry.onclick = skip.onclick = null;
-                isDataLoaded = true;
-                startButton.onclick = openWorkouts;
-                startButton.disabled = false;
-                startButton.parentElement.classList.add('hero-buttons-ready');
-            };
-            const retry = document.getElementById('retryWorkoutPhotos');
-            const skip = document.getElementById('skipWorkoutPhotos');
-            if (catalogReady && customReady) reveal();
-            else {
-                recovery.hidden = false;
-                retry.disabled = false;
-                skip.onclick = reveal;
-                retry.onclick = async () => {
-                    retry.disabled = true;
-                    const ok = await preload(custom);
-                    if (!current() || isDataLoaded) return;
-                    retry.disabled = false;
-                    if (ok) reveal();
-                };
-            }
-        } else isDataLoaded = true;
+        isDataLoaded = true;
     } catch (error) {
         if (!current()) return;
         console.warn('Не удалось загрузить аккаунт:', error);
-        if (FirstRun.ready && bottomNav.style.display === 'block') {
+        if (FirstRun.ready && (bottomNav.style.display === 'block' || document.querySelector('#page-loading.page-active'))) {
             showToast('Не удалось загрузить часть данных. Проверь подключение.');
         } else {
             FirstRun.close();
